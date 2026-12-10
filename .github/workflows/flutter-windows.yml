@@ -19,10 +19,40 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Installer Flutter stable
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+        shell: pwsh
+        run: |
+          $releaseBase = 'https://storage.googleapis.com/flutter_infra_release/releases'
+          $manifest = Invoke-RestMethod -Uri "$releaseBase/releases_windows.json"
+          $stableHash = $manifest.current_release.stable
+          $release = $manifest.releases |
+            Where-Object {
+              $_.hash -eq $stableHash -and
+              $_.channel -eq 'stable' -and
+              $_.dart_sdk_arch -eq 'x64'
+            } |
+            Select-Object -First 1
+
+          if ($null -eq $release) {
+            throw 'Flutter stable release for Windows x64 was not found.'
+          }
+
+          $archiveName = "flutter_windows_$($release.version)-stable.zip"
+          $archivePath = Join-Path $env:RUNNER_TEMP $archiveName
+          $archiveUri = "$releaseBase/stable/windows/$archiveName"
+          $destination = Join-Path $env:RUNNER_TEMP 'flutter-sdk'
+
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri $archiveUri -OutFile $archivePath
+
+          $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
+          if ($actualHash -ne $release.sha256) {
+            throw 'Flutter archive SHA256 verification failed.'
+          }
+
+          Expand-Archive -LiteralPath $archivePath -DestinationPath $destination
+          $flutterBin = Join-Path $destination 'flutter\bin'
+          Add-Content -Path $env:GITHUB_PATH -Value $flutterBin -Encoding utf8
+          & (Join-Path $flutterBin 'flutter.bat') --version
 
       - name: Installer les dépendances
         run: flutter pub get
