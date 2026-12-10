@@ -1,4 +1,7 @@
+import 'dart:ui' show Size;
+
 import 'package:app_pointage/presentation/app/pointage_app.dart';
+import 'package:flutter/foundation.dart' show Key;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
