@@ -1,0 +1,17 @@
+# Données locales de l'application
+/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Configuration locale et secrets
+.env
+.env.*
+!.env.example
+
+# Dépendances et fichiers générés
+/vendor/
+/node_modules/
+*.log
+.DS_Store
