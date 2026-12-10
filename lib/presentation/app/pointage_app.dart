@@ -70,6 +70,7 @@ class _ApplicationShellState extends State<_ApplicationShell> {
                 setState(() => _selectedIndex = index);
               },
               labelType: NavigationRailLabelType.all,
+              scrollable: true,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: CircleAvatar(
