@@ -33,7 +33,7 @@ jobs:
             Select-Object -First 1
 
           if ($null -eq $release) {
-            throw 'Impossible de trouver la version stable Flutter pour Windows x64.'
+            throw 'Flutter stable release for Windows x64 was not found.'
           }
 
           $archiveName = "flutter_windows_$($release.version)-stable.zip"
@@ -46,7 +46,7 @@ jobs:
 
           $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
           if ($actualHash -ne $release.sha256) {
-            throw 'La vérification SHA256 de l’archive Flutter a échoué.'
+            throw 'Flutter archive SHA256 verification failed.'
           }
 
           Expand-Archive -LiteralPath $archivePath -DestinationPath $destination
