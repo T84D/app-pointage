@@ -1,0 +1,32 @@
+name: Signaler un bug
+description: Décrire un défaut de l'application ou des outils du dépôt.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+      description: Que devrait-il se passer ?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Résultat observé
+      description: Que se passe-t-il actuellement ?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environnement
+      description: Version de PHP, système d'exploitation et branche concernée.
+    validations:
+      required: false
