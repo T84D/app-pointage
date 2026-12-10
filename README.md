@@ -1,49 +1,95 @@
-# Application de pointage
+# Pointage scolaire
 
-Application de pointage en PHP, avec stockage local SQLite sur la branche applicative en cours. Le dépôt est actuellement en transition : `main` contient encore le prototype à la racine, tandis que `feature/application-pointage-hors-ligne` ajoute l'application et son stockage local. Les fichiers ne sont pas déplacés dans cette modification pour préserver les chemins existants.
+Application de bureau Flutter pour gérer les présences d’élèves, conçue pour fonctionner hors ligne sur Windows. Les données restent dans une base SQLite locale; aucune connexion, aucun compte ni service distant ne sont nécessaires.
 
-## Installation locale
+> **État du projet :** socle Flutter et navigation initiale. La persistance SQLite, les écrans métier et les opérations CSV sont suivis dans les [Issues](https://github.com/T84D/app-pointage/issues).
 
-Prérequis : PHP 8.1 ou supérieur. L'extension PDO SQLite est nécessaire pour les fonctionnalités de stockage de la branche applicative.
+## Prérequis et lancement
 
-```bash
-git clone https://github.com/T84D/app-pointage.git
-cd app-pointage
-php -S 127.0.0.1:8080
+- Flutter stable avec la cible Windows activée
+- Visual Studio avec la charge de travail **Desktop development with C++**
+
+```powershell
+flutter doctor
+flutter create --platforms=windows .
+flutter pub get
+flutter run -d windows
 ```
 
-Ouvrir ensuite `http://127.0.0.1:8080/test.php`. Vérifier l'extension SQLite avec `php -m | grep -i sqlite`. Les données locales sont créées dans `data/` et ne doivent pas être commitées. Faire une sauvegarde séparée des données à conserver.
+Le dossier `windows/` est généré par Flutter au premier lancement et par le workflow CI avant le build. Les données SQLite seront stockées dans le répertoire de données utilisateur Windows, pas dans le dossier du projet.
 
-## Organisation cible
-
-Les fichiers applicatifs historiques restent à la racine jusqu'à une migration dédiée. Pour les nouveaux développements, viser cette séparation :
+## Architecture
 
 ```text
-app/                 Code applicatif (public/, src/, tests/)
-infra/               Déploiement et configuration d'infrastructure
-scripts/             Scripts d'installation, maintenance et déploiement
-docs/                Documentation technique et décisions
-.github/             Workflows CI et modèles GitHub
-data/                Données locales (ignorées par Git)
+lib/
+├── core/                 # erreurs, types et utilitaires partagés
+├── data/
+│   ├── database/         # SQLite, Drift et migrations
+│   ├── datasources/      # accès local aux données
+│   └── repositories/     # implémentations des contrats domain
+├── domain/
+│   ├── entities/         # modèles métier
+│   ├── repositories/     # contrats indépendants du stockage
+│   └── use_cases/        # règles et opérations métier
+├── presentation/
+│   ├── app/              # thème, navigation et accueil
+│   └── widgets/          # composants partagés
+├── features/
+│   ├── classes/
+│   ├── students/
+│   ├── attendance/
+│   ├── import_export/
+│   └── history/
+├── services/             # horloge, fichiers et utilitaires CSV
+└── main.dart
 ```
 
-La migration des fichiers PHP existants vers `app/` doit être faite dans une PR distincte, avec mise à jour des chemins de lancement et vérification du déploiement.
+Les widgets ne dépendent pas directement de SQLite. Les cas d’usage utilisent les contrats définis dans `domain/`; `data/` en fournit les implémentations. Drift apporte des requêtes typées, migrations et transactions.
 
-## Collaboration
+## Dépendances
 
-- Le responsable du dépôt prend en charge l'installation, la configuration, les scripts, l'infrastructure, la documentation, le déploiement et la CI/CD (`setup/*`).
-- Le collaborateur prend en charge les fonctionnalités, l'interface et les corrections de bugs (`feature/*`).
-- Chaque changement est isolé dans une branche et une PR ciblée ; éviter de modifier simultanément les mêmes fichiers et se coordonner lorsqu'un changement applicatif touche le README ou la configuration.
-- `main` est la branche de référence : aucune modification directe, fusion uniquement après revue et vérifications CI.
+| Paquet | Utilisation |
+| --- | --- |
+| `drift`, `drift_flutter`, `sqlite3_flutter_libs` | SQLite local, requêtes typées et moteur natif |
+| `flutter_riverpod` | État et injection de dépendances |
+| `path_provider` | Répertoire local de la base |
+| `csv` | Lecture et écriture CSV |
+| `file_picker` | Sélection des fichiers d’import/export |
+| `build_runner`, `drift_dev` | Génération du code Drift |
 
-## Workflow Git
+Après création des tables Drift, générer les fichiers avec :
 
-1. Partir de `main` à jour : `git switch main && git pull --ff-only`.
-2. Créer une branche selon le sujet : `git switch -c feature/<ticket>-<sujet>` ou `git switch -c setup/<ticket>-<sujet>`.
-3. Commiter des changements limités, puis pousser : `git push -u origin <branche>`.
-4. Ouvrir une Pull Request vers `main`, décrire le changement, lier l'issue et vérifier la CI.
-5. Demander une revue à l'autre personne, traiter les retours, puis fusionner la PR approuvée. Supprimer la branche après fusion.
+```powershell
+dart run build_runner build --delete-conflicting-outputs
+```
 
-Les règles de protection GitHub de `main` doivent aussi être activées dans **Settings → Branches** : interdire les pushes directs, exiger une Pull Request et au moins une approbation, et exiger le succès du contrôle `Lint PHP`. Tant que ces règles ne sont pas activées, les consignes restent conventionnelles et ne sont pas imposées par GitHub.
+## Modèle SQLite
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour les conventions de commits et de revue.
+Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les tables `Classes`, `Students`, `AttendanceSessions` et `Attendances` conservent les noms demandés. Les dates de session utilisent `YYYY-MM-DD`; les instants sont enregistrés en UTC et affichés en heure locale. Une session initialise une ligne de présence par élève de la classe; l’heure reste `NULL` avant le pointage. La suppression en cascade est limitée aux présences d’une session supprimée, tandis que les élèves et classes référencés par l’historique sont protégés.
+
+## Import et export
+
+Le format d’import CSV sera documenté avec l’implémentation. L’import devra présenter les erreurs avant écriture et effectuer les insertions valides dans une transaction. L’export contiendra classe, date, élève, statut et heure de pointage, en UTF-8 avec échappement standard des champs.
+
+## Contribution et branches
+
+- `main` : versions stables; fusion par PR uniquement.
+- `develop` : intégration des fonctionnalités terminées.
+- `feature/<issue>-<sujet>` : branches de fonctionnalité, ouvertes en PR vers `develop`.
+- `setup/<issue>-<sujet>` : infrastructure, CI et documentation.
+- PR obligatoire, revue croisée et contrôles CI réussis avant fusion.
+
+Les règles de protection GitHub doivent exiger une PR, au moins une approbation et le build Windows réussi. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Plan de développement
+
+1. Socle Flutter Desktop, navigation et CI Windows.
+2. Schéma SQLite, migrations, dépôts et tests.
+3. Gestion des classes, élèves, recherche et filtres.
+4. Import CSV avec aperçu/validation et export des présences.
+5. Sessions de pointage, horodatage, action « tous présents » et historique.
+6. Tests de parcours, packaging Windows et documentation utilisateur.
+
+## Interface V1
+
+Navigation latérale « Accueil / Classes / Élèves / Pointage / Historique / CSV ». L’écran de pointage mettra la classe et la session en évidence, proposera une recherche immédiate, des statuts modifiables au clavier et l’action principale « Tous présents ». Un résumé des absences restantes précédera la clôture de session.
