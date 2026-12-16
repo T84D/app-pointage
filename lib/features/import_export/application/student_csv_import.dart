@@ -29,7 +29,7 @@ class StudentCsvImport {
     List<int> bytes, {
     CsvColumnMapping? mapping,
   }) async {
-    mapping ??= _parser.legacyMapping(_parser.headers(bytes));
+    mapping ??= _parser.automaticMapping(_parser.headers(bytes));
     if (mapping == null) {
       throw const ImportException(ImportFailure.invalidHeader);
     }
@@ -100,8 +100,29 @@ class StudentCsvImport {
     final results = <ImportPreviewRow>[];
     for (final row in rows) {
       if (row.errors.isNotEmpty) {
+        final className = row.className;
+        final validClassName =
+            className != null &&
+            className.isNotEmpty &&
+            className.runes.length <= 100 &&
+            !className.contains('\u0000');
+        final target = mapping.className == null
+            ? byId[classId]
+            : validClassName
+            ? byKey[_classKey(className)]
+            : null;
         results.add(
-          ImportPreviewRow(row, ImportRowStatus.rejected, row.errors.join(' ')),
+          ImportPreviewRow(
+            row,
+            ImportRowStatus.rejected,
+            row.errors.join(' '),
+            targetClassId: target?.id,
+            targetClassName: mapping.className == null
+                ? target?.name
+                : validClassName
+                ? className
+                : null,
+          ),
         );
         continue;
       }
@@ -176,6 +197,7 @@ class StudentCsvImport {
             before.student.firstName != now.student.firstName ||
             before.student.externalId != now.student.externalId ||
             before.student.className != now.student.className ||
+            before.student.rawFullName != now.student.rawFullName ||
             before.targetClassId != now.targetClassId ||
             before.targetClassName != now.targetClassName ||
             before.status != now.status ||

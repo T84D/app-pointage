@@ -3,6 +3,7 @@ enum ImportFailure {
   invalidCsv,
   invalidHeader,
   invalidMapping,
+  ambiguousDelimiter,
   classUnavailable,
   openSession,
   stalePreview,
@@ -13,6 +14,13 @@ class ImportException implements Exception {
   const ImportException(this.failure, [this.line]);
   final ImportFailure failure;
   final int? line;
+}
+
+class CsvColumnDetection {
+  const CsvColumnDetection(this.mapping, {required this.ambiguous});
+
+  final CsvColumnMapping mapping;
+  final bool ambiguous;
 }
 
 class CsvColumnMapping {
@@ -54,6 +62,7 @@ class CsvStudentRow {
     required this.externalId,
     required this.errors,
     this.className,
+    this.rawFullName,
   });
 
   final int line;
@@ -62,6 +71,7 @@ class CsvStudentRow {
   final String? externalId;
   final List<String> errors;
   final String? className;
+  final String? rawFullName;
 }
 
 enum ImportRowStatus {
