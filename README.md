@@ -69,7 +69,11 @@ Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/
 
 ## Import et export
 
-Le format d’import CSV sera documenté avec l’implémentation. L’import devra présenter les erreurs avant écriture et effectuer les insertions valides dans une transaction. L’export contiendra classe, date, élève, statut et heure de pointage, en UTF-8 avec échappement standard des champs.
+Depuis « CSV », choisissez une classe active, puis un fichier UTF-8 (BOM accepté) à séparateur `;`. La première ligne doit être `nom;prenom` ou `nom;prenom;identifiant` ; la casse des en-têtes est ignorée. Les champs contenant un point-virgule, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
+
+La prévisualisation indique les lignes rejetées et les doublons avant toute écriture. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans le fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. Les lignes retenues ne sont enregistrées qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour la classe.
+
+L’export des présences sera implémenté ultérieurement.
 
 ## Contribution et branches
 
