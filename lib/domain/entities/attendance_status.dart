@@ -7,7 +7,7 @@ enum AttendanceStatus {
   String get databaseValue => switch (this) {
         AttendanceStatus.present => 'present',
         AttendanceStatus.absent => 'absent',
-        AttendanceStatus.late => 'retard',
-        AttendanceStatus.excused => 'excuse',
+        AttendanceStatus.late => 'late',
+        AttendanceStatus.excused => 'excused',
       };
 }

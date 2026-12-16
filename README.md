@@ -6,7 +6,7 @@ Application de bureau Flutter pour gérer les présences d’élèves, conçue p
 
 ## Prérequis et lancement
 
-- Flutter stable avec la cible Windows activée
+- Flutter stable 3.47 ou ultérieur (Dart 3.13 ou ultérieur) avec la cible Windows activée
 - Visual Studio avec la charge de travail **Desktop development with C++**
 
 ```powershell
@@ -52,6 +52,7 @@ Les widgets ne dépendent pas directement de SQLite. Les cas d’usage utilisent
 | --- | --- |
 | `drift`, `drift_flutter`, `sqlite3_flutter_libs` | SQLite local, requêtes typées et moteur natif |
 | `flutter_riverpod` | État et injection de dépendances |
+| `material_ui` | Composants Material officiels |
 | `path_provider` | Répertoire local de la base |
 | `csv` | Lecture et écriture CSV |
 | `file_picker` | Sélection des fichiers d’import/export |
@@ -67,9 +68,19 @@ dart run build_runner build --delete-conflicting-outputs
 
 Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les tables `Classes`, `Students`, `AttendanceSessions` et `Attendances` conservent les noms demandés. Les dates de session utilisent `YYYY-MM-DD`; les instants sont enregistrés en UTC et affichés en heure locale. Une session initialise une ligne de présence par élève de la classe; l’heure reste `NULL` avant le pointage. La suppression en cascade est limitée aux présences d’une session supprimée, tandis que les élèves et classes référencés par l’historique sont protégés.
 
+La migration du schéma 1 vers 2 renforce le déclencheur protégeant les sessions clôturées, sans modifier les tables ni leurs données.
+
 ## Import et export
 
-Le format d’import CSV sera documenté avec l’implémentation. L’import devra présenter les erreurs avant écriture et effectuer les insertions valides dans une transaction. L’export contiendra classe, date, élève, statut et heure de pointage, en UTF-8 avec échappement standard des champs.
+Depuis « CSV », choisissez un fichier UTF-8 (BOM accepté) à séparateur `;`. Les anciens en-têtes `nom;prenom` et `nom;prenom;identifiant` restent reconnus automatiquement, sans tenir compte de la casse. Pour les autres fichiers, associez les colonnes au nom et au prénom (séparés ou réunis), ainsi qu'éventuellement à l'identifiant et à la classe ; les colonnes inutiles sont ignorées. La correspondance peut aussi être modifiée après sélection du fichier.
+
+Pour une colonne de nom complet, les mots initiaux en majuscules constituent le nom, les suivants le prénom : `LE GALL Marie-Claire` donne `LE GALL` et `Marie-Claire`. Les noms sans séparation identifiable, notamment entièrement en majuscules, sont rejetés : utilisez alors des colonnes séparées. Si une colonne de classe est associée, les élèves sont répartis par classe active (sans distinction de casse et après normalisation des espaces) et les classes manquantes sont créées à la confirmation, uniquement pour les lignes retenues. Une classe archivée n'est pas réactivée. Sinon, l'import utilise la classe cible sélectionnée.
+
+Les champs contenant un point-virgule, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
+
+La prévisualisation indique les lignes rejetées, leurs classes et les doublons avant toute écriture. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans une même classe du fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. Les classes et les élèves retenus ne sont enregistrés qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour une classe concernée.
+
+L’export des présences sera implémenté ultérieurement.
 
 ## Contribution et branches
 
