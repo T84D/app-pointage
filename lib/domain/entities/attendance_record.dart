@@ -6,6 +6,9 @@ class AttendanceRecord {
     required this.studentId,
     required this.sessionId,
     required this.status,
+    required this.lastName,
+    required this.firstName,
+    this.externalId,
     this.checkedAtUtc,
   });
 
@@ -13,5 +16,8 @@ class AttendanceRecord {
   final int studentId;
   final int sessionId;
   final AttendanceStatus status;
+  final String lastName;
+  final String firstName;
+  final String? externalId;
   final DateTime? checkedAtUtc;
 }

@@ -80,7 +80,9 @@ Les champs contenant le séparateur, un guillemet ou une fin de ligne sont entou
 
 La prévisualisation indique les nombres d'élèves, de classes, de classes à créer, de doublons et de lignes invalides, ainsi que les détails de chaque ligne. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans une même classe du fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. L'étape finale liste les classes à créer pour les lignes retenues. Les classes et les élèves ne sont enregistrés qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour une classe concernée.
 
-L’export des présences sera implémenté ultérieurement.
+Dans « Pointage », sélectionnez une classe active puis démarrez ou reprenez son appel. Les modifications sont enregistrées immédiatement. « Tous présents » demande confirmation avant de remplacer un autre statut. À la clôture, les élèves non pointés deviennent absents et la session est verrouillée ; une session ouverte peut être annulée après confirmation.
+
+Le bouton « Exporter CSV » enregistre localement la session affichée, ouverte ou juste clôturée. Depuis « CSV », « Exporter toutes les présences » permet aussi d’exporter les sessions passées, sans modifier l’historique. Ces fichiers contiennent la classe, la date, les noms, les statuts et les horodatages UTC.
 
 ## Contribution et branches
 
