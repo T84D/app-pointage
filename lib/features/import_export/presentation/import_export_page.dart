@@ -153,6 +153,8 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                                   if (id != null) {
                                     for (final other in preview.rows) {
                                       if (other.student.externalId == id &&
+                                          other.targetClassName != null &&
+                                          row.targetClassName != null &&
                                           normalizedNameKey(
                                                 other.targetClassName!,
                                               ) ==

@@ -150,6 +150,20 @@ void main() {
     expect(find.text('5e B'), findsWidgets);
   });
 
+  testWidgets('ignores rejected rows when selecting a repeated identifier',
+      (tester) async {
+    await start(tester, utf8.encode(
+      'nom;prenom;identifiant\nA;B;42\nC;D;42\n;Sam;42',
+    ));
+    await tester.tap(find.text('Choisir un fichier CSV'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('import-row-3')));
+    await tester.tap(find.byKey(const ValueKey('import-row-3')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Importer 1 élève(s)'), findsOneWidget);
+  });
+
   testWidgets('imports mapped classes when no active class exists', (
     tester,
   ) async {
