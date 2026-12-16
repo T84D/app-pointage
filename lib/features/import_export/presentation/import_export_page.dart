@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../classes/application/class_providers.dart';
 import '../../students/application/student_providers.dart';
-import '../../students/presentation/student_messages.dart';
-import '../../../domain/repositories/student_repository_exception.dart';
 import '../application/csv_import_models.dart';
 import '../application/csv_import_providers.dart';
 
@@ -16,190 +14,160 @@ class ImportExportPage extends ConsumerStatefulWidget {
 }
 
 class _ImportExportPageState extends ConsumerState<ImportExportPage> {
-  int? _classId;
   PickedCsv? _file;
   ImportPreview? _preview;
-  final _selected = <int>{};
+  ImportMode _mode = ImportMode.replace;
   bool _busy = false;
   String? _message;
 
   @override
   Widget build(BuildContext context) {
-    final classes = ref.watch(classesProvider(false));
+    final preview = _preview;
     return Padding(
       padding: const EdgeInsets.all(24),
-      child: classes.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-            child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Impossible de charger les classes.'),
-            TextButton(
-                onPressed: () => ref.invalidate(classesProvider(false)),
-                child: const Text('Réessayer')),
-          ],
-        )),
-        data: (items) {
-          if (items.isEmpty) {
-            return const Center(
-                child:
-                    Text('Créez une classe active pour importer des élèves.'));
-          }
-          final selectedClass =
-              items.where((c) => c.id == _classId).firstOrNull ?? items.first;
-          final preview =
-              _preview?.classId == selectedClass.id ? _preview : null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Importer des élèves',
-                  style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                key: ValueKey('import-class-${selectedClass.id}'),
-                initialValue: selectedClass.id,
-                decoration: const InputDecoration(labelText: 'Classe cible'),
-                items: items
-                    .map((c) =>
-                        DropdownMenuItem(value: c.id, child: Text(c.name)))
-                    .toList(),
-                onChanged: _busy
-                    ? null
-                    : (id) => setState(() {
-                          _classId = id;
-                          _file = null;
-                          _preview = null;
-                          _selected.clear();
-                          _message = null;
-                        }),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Importer des classes et des élèves',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<ImportMode>(
+            segments: const [
+              ButtonSegment(
+                value: ImportMode.replace,
+                label: Text('Remplacer les classes'),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                  spacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _pickAndPreview(selectedClass.id!),
-                      icon: const Icon(Icons.upload_file),
-                      label: const Text('Choisir un fichier CSV'),
-                    ),
-                    if (_file != null) Text(_file!.name),
-                  ]),
-              if (_message != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(_message!, key: const Key('import-message')),
-                ),
-              if (preview != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Valides : ${preview.count(ImportRowStatus.valid)} · '
-                  'Rejetées : ${preview.count(ImportRowStatus.rejected)} · '
-                  'Identifiants en doublon : ${preview.count(ImportRowStatus.duplicateId) + preview.count(ImportRowStatus.duplicateFileId)} · '
-                  'Doublons potentiels : ${preview.count(ImportRowStatus.potentialDuplicate)}',
-                  key: const Key('import-summary'),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: preview.rows.length,
-                    itemBuilder: (context, index) {
-                      final row = preview.rows[index];
-                      final canSelect = row.status == ImportRowStatus.valid ||
-                          row.status == ImportRowStatus.potentialDuplicate ||
-                          row.status == ImportRowStatus.duplicateFileId;
-                      final name =
-                          '${row.student.lastName} ${row.student.firstName}'
-                              .trim();
-                      final details = [
-                        if (row.student.externalId != null)
-                          'Identifiant : ${row.student.externalId}',
-                        if (row.message != null) row.message!,
-                      ];
-                      return CheckboxListTile(
-                        key: ValueKey('import-row-${row.student.line}'),
-                        value: _selected.contains(row.student.line),
-                        onChanged: !canSelect || _busy
-                            ? null
-                            : (value) => setState(() {
-                                  if (value == true) {
-                                    final id = row.student.externalId;
-                                    if (id != null) {
-                                      for (final other in preview.rows) {
-                                        if (other.student.externalId == id) {
-                                          _selected.remove(other.student.line);
-                                        }
-                                      }
-                                    }
-                                    _selected.add(row.student.line);
-                                  } else {
-                                    _selected.remove(row.student.line);
-                                  }
-                                }),
-                        title: Text(
-                            'Ligne ${row.student.line}${name.isEmpty ? '' : ' — $name'}'),
-                        subtitle:
-                            details.isEmpty ? null : Text(details.join('\n')),
-                        controlAffinity: ListTileControlAffinity.leading,
-                      );
-                    },
-                  ),
-                ),
-                FilledButton(
-                  key: const Key('import-confirm'),
-                  onPressed: _busy || _selected.isEmpty ? null : _confirm,
-                  child: Text('Importer ${_selected.length} élève(s)'),
-                ),
-              ] else
-                const Expanded(
-                    child: Center(
-                        child: Text(
-                            'Choisissez un fichier pour afficher sa prévisualisation.'))),
-              const SizedBox(height: 8),
-              const Text(
-                  'Export des présences : disponible dans une prochaine étape.'),
+              ButtonSegment(
+                value: ImportMode.add,
+                label: Text('Ajouter les nouvelles classes'),
+              ),
             ],
-          );
-        },
+            selected: {_mode},
+            onSelectionChanged: _busy
+                ? null
+                : (value) => setState(() {
+                      _mode = value.single;
+                      _preview = null;
+                      _message = null;
+                    }),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _mode == ImportMode.replace
+                ? 'Le fichier devient la liste complète des classes actives. Les classes et élèves avec un historique seront archivés; ceux sans historique seront supprimés.'
+                : 'Les classes déjà présentes restent inchangées. Seules les classes absentes de la base et leurs élèves seront ajoutés.',
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickAndPreview,
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Choisir un fichier CSV'),
+              ),
+              if (_file != null) Text(_file!.name),
+            ],
+          ),
+          if (_message != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(_message!, key: const Key('import-message')),
+            ),
+          if (preview == null)
+            const Expanded(
+              child: Center(
+                child: Text('Choisissez un CSV pour vérifier son contenu.'),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 12),
+            Text(
+              'À importer : ${preview.count(ImportRowStatus.valid)} · '
+              'Classes déjà présentes : ${preview.count(ImportRowStatus.existingClass)} · '
+              'À corriger : ${preview.count(ImportRowStatus.rejected)}',
+              key: const Key('import-summary'),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                itemCount: preview.rows.length,
+                itemBuilder: (context, index) {
+                  final row = preview.rows[index];
+                  final student = row.student;
+                  final details = [
+                    if (student.dateOfBirth != null)
+                      'Né(e) le ${student.dateOfBirth}',
+                    if (student.address != null) student.address!,
+                    if (student.postalCode != null || student.city != null)
+                      '${student.postalCode ?? ''} ${student.city ?? ''}'.trim(),
+                    if (student.phone != null) 'Tél. : ${student.phone}',
+                    if (student.email != null) student.email!,
+                    if (student.status != null) 'Statut : ${student.status}',
+                    'Classe : ${student.className}',
+                    if (row.message != null) row.message!,
+                  ];
+                  return ListTile(
+                    key: ValueKey('import-row-${student.line}'),
+                    title: Text(
+                      'Ligne ${student.line} — '
+                      '${student.lastName} ${student.firstName}',
+                    ),
+                    subtitle: Text(details.join('\n')),
+                    leading: Icon(
+                      row.status == ImportRowStatus.valid
+                          ? Icons.check_circle_outline
+                          : row.status == ImportRowStatus.rejected
+                              ? Icons.error_outline
+                              : Icons.info_outline,
+                    ),
+                  );
+                },
+              ),
+            ),
+            FilledButton(
+              key: const Key('import-confirm'),
+              onPressed: _busy ||
+                      (preview.count(ImportRowStatus.valid) == 0 &&
+                          !(_mode == ImportMode.replace &&
+                              preview.rows.isEmpty)) ||
+                      preview.count(ImportRowStatus.rejected) > 0
+                  ? null
+                  : _confirm,
+              child: Text(
+                _mode == ImportMode.replace && preview.rows.isEmpty
+                    ? 'Remplacer par une liste vide'
+                    : 'Lancer l’import',
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Text('Export des présences : disponible dans une prochaine étape.'),
+        ],
       ),
     );
   }
 
-  Future<void> _pickAndPreview(int classId) async {
+  Future<void> _pickAndPreview() async {
     setState(() {
       _busy = true;
       _message = null;
+      _preview = null;
     });
     try {
       final file = await ref.read(csvFilePickerProvider)();
       if (file == null || !mounted) return;
-      setState(() {
-        _file = file;
-        _preview = null;
-        _selected.clear();
-      });
-      final preview =
-          await ref.read(studentCsvImportProvider).preview(classId, file.bytes);
+      final preview = await ref
+          .read(studentCsvImportProvider)
+          .preview(file.bytes, _mode);
       if (!mounted) return;
       setState(() {
+        _file = file;
         _preview = preview;
-        _selected.addAll(preview.rows
-            .where((row) => row.status == ImportRowStatus.valid)
-            .map((row) => row.student.line));
       });
     } catch (error, stack) {
-      final message = _errorMessage(error, stack);
-      if (mounted) {
-        setState(() {
-          _file = null;
-          _preview = null;
-          _selected.clear();
-          _message = message;
-        });
-      }
+      if (mounted) setState(() => _message = _errorMessage(error, stack));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -213,15 +181,20 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
       builder: (context) => AlertDialog(
         title: const Text('Confirmer l’import ?'),
         content: Text(
-            '${_selected.length} élève(s) seront ajoutés à la classe sélectionnée.'),
+          _mode == ImportMode.replace
+              ? 'Les classes actives seront remplacées par celles du fichier. Les données liées à des pointages seront conservées en archives.'
+              : 'Les classes déjà présentes ne seront pas modifiées. Seules les nouvelles classes du fichier seront ajoutées.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
           FilledButton(
-              key: const Key('import-final-confirm'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirmer')),
+            key: const Key('import-final-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirmer'),
+          ),
         ],
       ),
     );
@@ -231,24 +204,22 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
       _message = null;
     });
     try {
-      final operation = ref.read(studentCsvImportProvider).import(
+      final count = await ref.read(studentCsvImportProvider).import(
             preview: preview,
             bytes: file.bytes,
-            selectedLines: Set.of(_selected),
           );
-      ref.invalidate(studentsProvider);
-      final count = await operation;
       if (!mounted) return;
-      ref.invalidate(studentsProvider);
+      ref
+        ..invalidate(studentsProvider)
+        ..invalidate(classesProvider(false))
+        ..invalidate(classesProvider(true));
       setState(() {
         _preview = null;
         _file = null;
-        _selected.clear();
         _message = '$count élève(s) importé(s).';
       });
     } catch (error, stack) {
-      final message = _errorMessage(error, stack);
-      if (mounted) setState(() => _message = message);
+      if (mounted) setState(() => _message = _errorMessage(error, stack));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -261,22 +232,20 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
         ImportFailure.invalidCsv =>
           'Format CSV invalide à la ligne ${error.line}. Vérifiez les guillemets et les fins de ligne.',
         ImportFailure.invalidHeader =>
-          'En-tête invalide : utilisez nom;prenom ou nom;prenom;identifiant.',
-        ImportFailure.classUnavailable =>
-          'La classe sélectionnée n’existe plus ou est archivée.',
+          'En-tête invalide. Vérifiez les colonnes NOM, Prenom, DATE NAISSANCE M, ADRESSE M, CODE POSTAL M, VILLE M, TEL M, MEL M, STATUT M M et CLASSE M.',
+        ImportFailure.invalidRows =>
+          error.message ?? 'Certaines lignes doivent être corrigées.',
         ImportFailure.openSession =>
-          'Terminez ou annulez la session ouverte avant d’importer.',
+          'Terminez ou annulez les sessions ouvertes avant de remplacer les classes.',
         ImportFailure.stalePreview =>
-          'Les données ont changé. Sélectionnez à nouveau le fichier pour vérifier les doublons.',
-        ImportFailure.noSelection =>
-          'Sélectionnez au moins une ligne à importer.',
+          'Les données ont changé. Sélectionnez à nouveau le fichier pour vérifier son contenu.',
       };
     }
-    if (error is StudentRepositoryException) {
-      return studentFailureMessage(error.failure);
-    }
     FlutterError.reportError(FlutterErrorDetails(
-        exception: error, stack: stack, library: 'import CSV'));
-    return 'Impossible de lire ou d’importer le fichier. Aucune ligne n’a été enregistrée.';
+      exception: error,
+      stack: stack,
+      library: 'import CSV des classes et élèves',
+    ));
+    return 'Impossible de lire ou d’importer le fichier. Aucune modification n’a été enregistrée.';
   }
 }

@@ -73,6 +73,24 @@ CREATE UNIQUE INDEX uq_students_class_external_id
 CREATE INDEX idx_students_class_name
   ON Students (class_id, last_name, first_name);
 
+CREATE TABLE StudentDetails (
+  student_id INTEGER PRIMARY KEY
+    REFERENCES Students(id) ON DELETE CASCADE,
+  date_of_birth TEXT CHECK (
+    date_of_birth IS NULL OR (
+      length(date_of_birth) = 10
+      AND date_of_birth GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+      AND date(date_of_birth) IS NOT NULL
+    )
+  ),
+  address TEXT CHECK (address IS NULL OR length(address) <= 500),
+  postal_code TEXT CHECK (postal_code IS NULL OR length(postal_code) <= 20),
+  city TEXT CHECK (city IS NULL OR length(city) <= 100),
+  phone TEXT CHECK (phone IS NULL OR length(phone) <= 50),
+  email TEXT CHECK (email IS NULL OR length(email) <= 254),
+  status TEXT CHECK (status IS NULL OR length(status) <= 100)
+);
+
 CREATE TABLE AttendanceSessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   class_id INTEGER NOT NULL

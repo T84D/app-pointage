@@ -2,7 +2,7 @@
 
 Application de bureau Flutter pour gérer les présences d’élèves, conçue pour fonctionner hors ligne sur Windows. Les données restent dans une base SQLite locale; aucune connexion, aucun compte ni service distant ne sont nécessaires.
 
-> **État du projet :** socle Flutter et navigation initiale. La persistance SQLite, les écrans métier et les opérations CSV sont suivis dans les [Issues](https://github.com/T84D/app-pointage/issues).
+> **État du projet :** l’application comprend la gestion hors ligne des classes et des élèves, ainsi que l’import CSV des listes de classes.
 
 ## Prérequis et lancement
 
@@ -66,13 +66,13 @@ dart run build_runner build --delete-conflicting-outputs
 
 ## Modèle SQLite
 
-Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les tables `Classes`, `Students`, `AttendanceSessions` et `Attendances` conservent les noms demandés. Les dates de session utilisent `YYYY-MM-DD`; les instants sont enregistrés en UTC et affichés en heure locale. Une session initialise une ligne de présence par élève de la classe; l’heure reste `NULL` avant le pointage. La suppression en cascade est limitée aux présences d’une session supprimée, tandis que les élèves et classes référencés par l’historique sont protégés.
+Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les informations personnelles complémentaires des élèves sont stockées dans `StudentDetails`, reliée à `Students`; la migration de la version 1 vers la version 2 préserve les données existantes.
 
 ## Import et export
 
-Depuis « CSV », choisissez une classe active, puis un fichier UTF-8 (BOM accepté) à séparateur `;`. La première ligne doit être `nom;prenom` ou `nom;prenom;identifiant` ; la casse des en-têtes est ignorée. Les champs contenant un point-virgule, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
+Depuis « CSV », choisissez un fichier UTF-8 (BOM accepté), séparé par des virgules ou des points-virgules. L’en-tête attendu est `NOM,PRENOM,DATE NAISSANCE M,ADRESSE M,CODE POSTAL M,VILLE M,TEL M,MEL M,STATUT M M,CLASSE M` (la casse est ignorée). Les lettres `M` font partie des noms de colonnes et ne signalent pas un champ obligatoire. Seuls `NOM`, `PRENOM` et `CLASSE M` sont requis. La date accepte `JJ/MM/AAAA` ou `AAAA-MM-JJ`.
 
-La prévisualisation indique les lignes rejetées et les doublons avant toute écriture. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans le fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. Les lignes retenues ne sont enregistrées qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour la classe.
+La prévisualisation valide l’ensemble du fichier avant toute écriture. Le mode « Remplacer les classes » synchronise la liste des classes et les élèves associés; les éléments absents du fichier sont supprimés s’ils n’ont pas d’historique et archivés sinon. Le mode « Ajouter les nouvelles classes » laisse les classes déjà présentes intactes et n’ajoute que les classes absentes. Une confirmation est requise et les changements sont transactionnels. Le remplacement est bloqué si une session de pointage est ouverte.
 
 L’export des présences sera implémenté ultérieurement.
 
@@ -91,8 +91,8 @@ Les règles de protection GitHub doivent exiger une PR, au moins une approbation
 1. Socle Flutter Desktop, navigation et CI Windows.
 2. Schéma SQLite, migrations, dépôts et tests.
 3. Gestion des classes, élèves, recherche et filtres.
-4. Import CSV avec aperçu/validation et export des présences.
-5. Sessions de pointage, horodatage, action « tous présents » et historique.
+4. Import CSV des classes et élèves avec aperçu/validation, remplacement ou ajout des classes.
+5. Sessions de pointage, export des présences, horodatage, action « tous présents » et historique.
 6. Tests de parcours, packaging Windows et documentation utilisateur.
 
 ## Interface V1

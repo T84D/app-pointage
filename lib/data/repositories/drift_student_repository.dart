@@ -36,19 +36,32 @@ class DriftStudentRepository implements StudentRepository {
         .nfc(search?.trim().toLowerCase() ?? '')
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty);
-    return rows
-        .where((row) {
+    final details =
+        await _db.customSelect('SELECT * FROM StudentDetails').get();
+    final detailsByStudentId = {
+      for (final row in details) row.read<int>('student_id'): row,
+    };
+    return rows.where((row) {
           final name =
               unorm.nfc('${row.lastName} ${row.firstName}'.toLowerCase());
           return terms.every(name.contains);
-        })
-        .map((row) => Student(
+        }).map((row) {
+          final detail = detailsByStudentId[row.id];
+          return Student(
               id: row.id,
               classId: row.classId,
               lastName: row.lastName,
               firstName: row.firstName,
               externalId: row.externalId,
-            ))
+              dateOfBirth: detail?.read<String?>('date_of_birth'),
+              address: detail?.read<String?>('address'),
+              postalCode: detail?.read<String?>('postal_code'),
+              city: detail?.read<String?>('city'),
+              phone: detail?.read<String?>('phone'),
+              email: detail?.read<String?>('email'),
+              status: detail?.read<String?>('status'),
+            );
+        })
         .toList(growable: false);
   }
 
@@ -57,17 +70,28 @@ class DriftStudentRepository implements StudentRepository {
     if (student.id != null) {
       throw const StudentRepositoryException(StudentFailure.invalidStudent);
     }
-    final fields =
-        _fields(student.lastName, student.firstName, student.externalId);
+    final fields = _fields(
+      student.lastName,
+      student.firstName,
+      student.externalId,
+      student.dateOfBirth,
+      student.address,
+      student.postalCode,
+      student.city,
+      student.phone,
+      student.email,
+      student.status,
+    );
     await _translate(() => _db.transaction(() async {
           await _requireActiveClass(student.classId);
-          await _db.into(_db.students).insert(StudentsCompanion.insert(
+          final id = await _db.into(_db.students).insert(StudentsCompanion.insert(
                 classId: student.classId,
                 lastName: fields.lastName,
                 firstName: fields.firstName,
                 externalId: Value(fields.externalId),
                 createdAtUtc: _timestamp(),
               ));
+          await _writeDetails(id, fields);
         }));
   }
 
@@ -77,20 +101,82 @@ class DriftStudentRepository implements StudentRepository {
     required String lastName,
     required String firstName,
     String? externalId,
+    String? dateOfBirth,
+    String? address,
+    String? postalCode,
+    String? city,
+    String? phone,
+    String? email,
+    String? status,
   }) async {
-    final fields = _fields(lastName, firstName, externalId);
-    await _translate(() async {
-      final changed = await (_db.update(_db.students)
-            ..where((row) => row.id.equals(id)))
-          .write(StudentsCompanion(
-        lastName: Value(fields.lastName),
-        firstName: Value(fields.firstName),
-        externalId: Value(fields.externalId),
-      ));
-      if (changed == 0) {
-        throw const StudentRepositoryException(StudentFailure.studentNotFound);
-      }
-    });
+    final fields = _fields(
+      lastName,
+      firstName,
+      externalId,
+      dateOfBirth,
+      address,
+      postalCode,
+      city,
+      phone,
+      email,
+      status,
+    );
+    await _translate(() => _db.transaction(() async {
+          final changed = await (_db.update(_db.students)
+                ..where((row) => row.id.equals(id)))
+              .write(StudentsCompanion(
+            lastName: Value(fields.lastName),
+            firstName: Value(fields.firstName),
+            externalId: Value(fields.externalId),
+          ));
+          if (changed == 0) {
+            throw const StudentRepositoryException(
+                StudentFailure.studentNotFound);
+          }
+          await _writeDetails(id, fields);
+        }));
+  }
+
+  Future<void> _writeDetails(
+    int studentId,
+    ({
+      String lastName,
+      String firstName,
+      String? externalId,
+      String? dateOfBirth,
+      String? address,
+      String? postalCode,
+      String? city,
+      String? phone,
+      String? email,
+      String? status,
+    }) fields,
+  ) async {
+    await _db.customStatement(
+      '''
+      INSERT INTO StudentDetails (
+        student_id, date_of_birth, address, postal_code, city, phone, email, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(student_id) DO UPDATE SET
+        date_of_birth = excluded.date_of_birth,
+        address = excluded.address,
+        postal_code = excluded.postal_code,
+        city = excluded.city,
+        phone = excluded.phone,
+        email = excluded.email,
+        status = excluded.status
+      ''',
+      [
+        Variable.withInt(studentId),
+        Variable.withString(fields.dateOfBirth),
+        Variable.withString(fields.address),
+        Variable.withString(fields.postalCode),
+        Variable.withString(fields.city),
+        Variable.withString(fields.phone),
+        Variable.withString(fields.email),
+        Variable.withString(fields.status),
+      ],
+    );
   }
 
   @override
@@ -192,10 +278,28 @@ class DriftStudentRepository implements StudentRepository {
     }
   }
 
-  ({String lastName, String firstName, String? externalId}) _fields(
+  ({
     String lastName,
     String firstName,
     String? externalId,
+    String? dateOfBirth,
+    String? address,
+    String? postalCode,
+    String? city,
+    String? phone,
+    String? email,
+    String? status,
+  }) _fields(
+    String lastName,
+    String firstName,
+    String? externalId,
+    String? dateOfBirth,
+    String? address,
+    String? postalCode,
+    String? city,
+    String? phone,
+    String? email,
+    String? status,
   ) {
     final last = unorm.nfc(lastName.trim());
     final first = unorm.nfc(firstName.trim());
@@ -206,11 +310,53 @@ class DriftStudentRepository implements StudentRepository {
       throw const StudentRepositoryException(StudentFailure.invalidFirstName);
     }
     final external = externalId?.trim();
+    final birthDate = _optional(dateOfBirth);
+    if (birthDate != null && !_isIsoDate(birthDate)) {
+      throw const StudentRepositoryException(StudentFailure.invalidDateOfBirth);
+    }
+    final normalizedAddress = _optional(address);
+    final normalizedPostalCode = _optional(postalCode);
+    final normalizedCity = _optional(city);
+    final normalizedPhone = _optional(phone);
+    final normalizedEmail = _optional(email);
+    final normalizedStatus = _optional(status);
+    if ((normalizedAddress?.runes.length ?? 0) > 500 ||
+        (normalizedPostalCode?.runes.length ?? 0) > 20 ||
+        (normalizedCity?.runes.length ?? 0) > 100 ||
+        (normalizedPhone?.runes.length ?? 0) > 50 ||
+        (normalizedEmail?.runes.length ?? 0) > 254 ||
+        (normalizedStatus?.runes.length ?? 0) > 100) {
+      throw const StudentRepositoryException(
+        StudentFailure.invalidStudentProfile,
+      );
+    }
     return (
       lastName: last,
       firstName: first,
       externalId: external == null || external.isEmpty ? null : external,
+      dateOfBirth: birthDate,
+      address: normalizedAddress,
+      postalCode: normalizedPostalCode,
+      city: normalizedCity,
+      phone: normalizedPhone,
+      email: normalizedEmail,
+      status: normalizedStatus,
     );
+  }
+
+  String? _optional(String? value) {
+    final normalized = value?.trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
+  bool _isIsoDate(String value) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+    if (match == null) return false;
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    final date = DateTime.utc(year, month, day);
+    return date.year == year && date.month == month && date.day == day;
   }
 
   String _timestamp() =>

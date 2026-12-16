@@ -129,13 +129,27 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         final student = items[index];
+                        final details = [
+                          if (student.externalId != null)
+                            'Identifiant : ${student.externalId}',
+                          if (student.dateOfBirth != null)
+                            'Naissance : ${student.dateOfBirth}',
+                          if (student.address != null) student.address!,
+                          if (student.postalCode != null ||
+                              student.city != null)
+                            '${student.postalCode ?? ''} ${student.city ?? ''}'
+                                .trim(),
+                          if (student.phone != null) student.phone!,
+                          if (student.email != null) student.email!,
+                          if (student.status != null)
+                            'Statut : ${student.status}',
+                        ];
                         return Card(
                           child: ListTile(
                             title: Text(
                                 '${student.lastName} ${student.firstName}'),
-                            subtitle: student.externalId == null
-                                ? null
-                                : Text('Identifiant : ${student.externalId}'),
+                            subtitle:
+                                details.isEmpty ? null : Text(details.join('\n')),
                             trailing: PopupMenuButton<_Action>(
                               tooltip:
                                   'Actions pour ${student.lastName} ${student.firstName}',

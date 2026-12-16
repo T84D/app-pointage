@@ -14,6 +14,13 @@ abstract interface class StudentRepository {
     required String lastName,
     required String firstName,
     String? externalId,
+    String? dateOfBirth,
+    String? address,
+    String? postalCode,
+    String? city,
+    String? phone,
+    String? email,
+    String? status,
   });
 
   Future<void> archiveStudent(int id);

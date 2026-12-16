@@ -5,6 +5,13 @@ class Student {
     required this.firstName,
     required this.classId,
     this.externalId,
+    this.dateOfBirth,
+    this.address,
+    this.postalCode,
+    this.city,
+    this.phone,
+    this.email,
+    this.status,
   });
 
   final int? id;
@@ -12,4 +19,11 @@ class Student {
   final String firstName;
   final int classId;
   final String? externalId;
+  final String? dateOfBirth;
+  final String? address;
+  final String? postalCode;
+  final String? city;
+  final String? phone;
+  final String? email;
+  final String? status;
 }

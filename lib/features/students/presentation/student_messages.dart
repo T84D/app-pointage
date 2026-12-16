@@ -9,6 +9,10 @@ String studentFailureMessage(StudentFailure failure) => switch (failure) {
         'Le nom est obligatoire et limité à 100 caractères.',
       StudentFailure.invalidFirstName =>
         'Le prénom est obligatoire et limité à 100 caractères.',
+      StudentFailure.invalidDateOfBirth =>
+        'La date de naissance doit être une date valide au format AAAA-MM-JJ.',
+      StudentFailure.invalidStudentProfile =>
+        'Vérifiez la longueur des coordonnées et du statut de l’élève.',
       StudentFailure.duplicateExternalId =>
         'Cet identifiant est déjà utilisé dans cette classe, y compris par un élève archivé.',
       StudentFailure.classNotActive => 'La classe doit exister et être active.',

@@ -10,35 +10,156 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const time = '2026-12-16T08:30:00.000Z';
+const header =
+    'NOM,PRENOM,DATE NAISSANCE M,ADRESSE M,CODE POSTAL M,VILLE M,TEL M,MEL M,STATUT M M,CLASSE M';
+
+String row({
+  required String last,
+  required String first,
+  String date = '',
+  String address = '',
+  String postalCode = '',
+  String city = '',
+  String phone = '',
+  String email = '',
+  String status = '',
+  required String classroom,
+}) =>
+    [last, first, date, address, postalCode, city, phone, email, status, classroom]
+        .join(',');
 
 void main() {
   late AppDatabase db;
   late StudentCsvImport importer;
   late int classId;
+
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     importer = StudentCsvImport(
-        db, DriftStudentRepository(db), const StudentCsvParser());
-    classId = await db.into(db.classes).insert(
-        ClassesCompanion.insert(name: 'A', nameKey: 'a', createdAtUtc: time));
+      db,
+      DriftStudentRepository(db, clock: () => DateTime.utc(2026, 12, 16)),
+      const StudentCsvParser(),
+      clock: () => DateTime.utc(2026, 12, 16),
+    );
+    classId = await createClass('A');
   });
+
   tearDown(() => db.close());
 
   Matcher failure(ImportFailure failure) => throwsA(isA<ImportException>()
       .having((error) => error.failure, 'failure', failure));
-  Future<void> student(String last, String first,
-      {String? id, bool archived = false}) async {
-    await db.into(db.students).insert(StudentsCompanion.insert(
-          classId: classId,
-          lastName: last,
-          firstName: first,
-          externalId: Value(id),
+
+  Future<int> createClass(String name) => db.into(db.classes).insert(
+        ClassesCompanion.insert(
+          name: name,
+          nameKey: name.toLowerCase(),
           createdAtUtc: time,
-          archivedAtUtc: Value(archived ? time : null),
+        ),
+      );
+
+  Future<int> createStudent(int inClass, String last, String first) =>
+      db.into(db.students).insert(StudentsCompanion.insert(
+            classId: inClass,
+            lastName: last,
+            firstName: first,
+            createdAtUtc: time,
+          ));
+
+  Future<void> startSessionWithAttendance(int studentId) async {
+    final sessionId = await db
+        .into(db.attendanceSessions)
+        .insert(AttendanceSessionsCompanion.insert(
+          classId: classId,
+          classNameSnapshot: 'A',
+          sessionDate: '2026-12-16',
+          startedAtUtc: time,
+          status: 'open',
         ));
+    await db.into(db.attendances).insert(AttendancesCompanion.insert(
+          sessionId: sessionId,
+          studentId: studentId,
+          lastNameSnapshot: 'Ancien',
+          firstNameSnapshot: 'Élève',
+          status: 'present',
+          markedAtUtc: Value(time),
+        ));
+    await (db.update(db.attendanceSessions)
+          ..where((row) => row.id.equals(sessionId)))
+        .write(AttendanceSessionsCompanion(
+      status: const Value('closed'),
+      closedAtUtc: Value(time),
+    ));
   }
 
-  Future<void> openSession() async {
+  test('replacement synchronizes classes, students and their profile fields',
+      () async {
+    await createStudent(classId, 'Absent', 'Base');
+    final bytes = utf8.encode('$header\n'
+        '${row(last: 'Martin', first: 'Lou', date: '2010-02-01', address: '1 rue A', postalCode: '00100', city: 'Paris', phone: '0102030405', email: 'lou@example.fr', status: 'Actif', classroom: 'A')}\n'
+        '${row(last: 'Durand', first: 'Sam', classroom: 'B')}');
+    final preview = await importer.preview(bytes, ImportMode.replace);
+
+    expect(preview.rows.map((item) => item.status),
+        [ImportRowStatus.valid, ImportRowStatus.valid]);
+    expect(await importer.import(preview: preview, bytes: bytes), 2);
+
+    final classes = await db.select(db.classes).get();
+    expect(classes.map((item) => item.name).toSet(), {'A', 'B'});
+    final students = await db.select(db.students).get();
+    expect(students, hasLength(2));
+    expect(students.map((item) => item.lastName).toSet(), {'Martin', 'Durand'});
+    final importedStudent = students.singleWhere((item) => item.lastName == 'Martin');
+    final profile = await db
+        .customSelect('SELECT * FROM StudentDetails WHERE student_id = ?',
+            variables: [Variable.withInt(importedStudent.id)])
+        .getSingle();
+    expect(profile.read<String?>('date_of_birth'), '2010-02-01');
+    expect(profile.read<String?>('postal_code'), '00100');
+    expect(profile.read<String?>('email'), 'lou@example.fr');
+  });
+
+  test('replacement archives classes and students with attendance history',
+      () async {
+    final historicalStudent = await createStudent(classId, 'Ancien', 'Élève');
+    await startSessionWithAttendance(historicalStudent);
+    final bytes =
+        utf8.encode('$header\n${row(last: 'Nouveau', first: 'Élève', classroom: 'B')}');
+    final preview = await importer.preview(bytes, ImportMode.replace);
+
+    await importer.import(preview: preview, bytes: bytes);
+
+    final classroom = await (db.select(db.classes)
+          ..where((item) => item.id.equals(classId)))
+        .getSingle();
+    final student = await (db.select(db.students)
+          ..where((item) => item.id.equals(historicalStudent)))
+        .getSingle();
+    expect(classroom.archivedAtUtc, isNotNull);
+    expect(student.archivedAtUtc, isNotNull);
+    expect(await db.select(db.attendances).get(), hasLength(1));
+  });
+
+  test('add mode leaves existing classes untouched and adds missing classes',
+      () async {
+    await createStudent(classId, 'Existing', 'Student');
+    final bytes = utf8.encode('$header\n'
+        '${row(last: 'Ignored', first: 'Student', classroom: 'A')}\n'
+        '${row(last: 'New', first: 'Student', classroom: 'B')}');
+    final preview = await importer.preview(bytes, ImportMode.add);
+    expect(preview.rows.map((item) => item.status),
+        [ImportRowStatus.existingClass, ImportRowStatus.valid]);
+
+    expect(await importer.import(preview: preview, bytes: bytes), 1);
+    final students = await db.select(db.students).get();
+    expect(students.map((item) => item.lastName).toSet(), {'Existing', 'New'});
+    expect(await db.select(db.classes).get(), hasLength(2));
+  });
+
+  test('blocks replacement during an open session and detects stale preview',
+      () async {
+    final bytes = utf8.encode(
+        '$header\n${row(last: 'Martin', first: 'Lou', classroom: 'B')}');
+    final preview = await importer.preview(bytes, ImportMode.replace);
     await db
         .into(db.attendanceSessions)
         .insert(AttendanceSessionsCompanion.insert(
@@ -48,80 +169,25 @@ void main() {
           startedAtUtc: time,
           status: 'open',
         ));
-  }
-
-  test(
-      'preview classifies rejected rows, existing and file IDs and potential homonyms without writes',
-      () async {
-    await student('Martin', 'Alex', id: 'existing', archived: true);
-    await student('Dupont', 'Lou');
-    final bytes = utf8.encode('nom;prenom;identifiant\n'
-        'X;Y;existing\nA;B;123\nC;D;123\nDupont;Lou;\nE;F;\nE;F;\n;Sam;');
-    final preview = await importer.preview(classId, bytes);
-    expect(preview.rows.map((r) => r.status), [
-      ImportRowStatus.duplicateId,
-      ImportRowStatus.valid,
-      ImportRowStatus.duplicateFileId,
-      ImportRowStatus.potentialDuplicate,
-      ImportRowStatus.valid,
-      ImportRowStatus.potentialDuplicate,
-      ImportRowStatus.rejected,
-    ]);
-    expect(preview.rows[1].message, contains('Identifiant répété'));
-    expect((await db.select(db.students).get()).length, 2);
     await expectLater(
-      importer.import(preview: preview, bytes: bytes, selectedLines: {3, 4}),
-      failure(ImportFailure.stalePreview),
-    );
-    await importer
-        .import(preview: preview, bytes: bytes, selectedLines: {4, 5, 6});
-    expect((await db.select(db.students).get()).length, 5);
-  });
-
-  test(
-      'refuses open session and archived class at preview and rechecks on confirmation',
-      () async {
-    final bytes = utf8.encode('nom;prenom\nMartin;Alex');
-    final preview = await importer.preview(classId, bytes);
-    await openSession();
-    await expectLater(
-        importer.preview(classId, bytes), failure(ImportFailure.openSession));
-    await expectLater(
-        importer.import(preview: preview, bytes: bytes, selectedLines: {2}),
+        importer.import(preview: preview, bytes: bytes),
         failure(ImportFailure.openSession));
-    expect(await db.select(db.students).get(), isEmpty);
+
     await db.delete(db.attendanceSessions).go();
-    await (db.update(db.classes)..where((c) => c.id.equals(classId)))
-        .write(const ClassesCompanion(archivedAtUtc: Value(time)));
+    await createClass('B');
     await expectLater(
-        importer.import(preview: preview, bytes: bytes, selectedLines: {2}),
-        failure(ImportFailure.classUnavailable));
+        importer.import(preview: preview, bytes: bytes),
+        failure(ImportFailure.stalePreview));
   });
 
-  test(
-      'rejects stale previews and cannot import conflicting or unpreviewed lines',
-      () async {
-    final bytes =
-        utf8.encode('nom;prenom;identifiant\nMartin;Alex;123\nLou;Sam;456');
-    final preview = await importer.preview(classId, bytes);
+  test('does not import invalid rows', () async {
+    final bytes = utf8.encode(
+        '$header\n${row(last: '', first: 'Lou', classroom: 'B')}');
+    final preview = await importer.preview(bytes, ImportMode.replace);
+    expect(preview.rows.single.status, ImportRowStatus.rejected);
     await expectLater(
-        importer.import(preview: preview, bytes: bytes, selectedLines: {99}),
-        failure(ImportFailure.stalePreview));
-    await student('Nouveau', 'Nom', id: '456');
-    await expectLater(
-        importer.import(preview: preview, bytes: bytes, selectedLines: {2, 3}),
-        failure(ImportFailure.stalePreview));
-    expect((await db.select(db.students).get()).length, 1);
-  });
-
-  test('rolls back all rows when a later insert fails', () async {
-    final bytes = utf8.encode('nom;prenom\nMartin;Alex\nRefus;Lou');
-    final preview = await importer.preview(classId, bytes);
-    await db.customStatement(
-        "CREATE TRIGGER test_import_failure BEFORE INSERT ON Students WHEN NEW.last_name = 'Refus' BEGIN SELECT RAISE(ABORT, 'test_failure'); END");
-    await expectLater(
-        importer.import(preview: preview, bytes: bytes, selectedLines: {2, 3}),
-        throwsA(anything));
-    expect(await db.select(db.students).get(), isEmpty);
+        importer.import(preview: preview, bytes: bytes),
+        failure(ImportFailure.invalidRows));
+    expect(await db.select(db.classes).get(), hasLength(1));
   });
 }

@@ -58,6 +58,52 @@ void main() {
         failure(StudentFailure.invalidLastName));
   });
 
+  test('persists student profile fields and validates birth dates', () async {
+    await repository.createStudent(Student(
+      id: null,
+      classId: firstClass,
+      lastName: 'Martin',
+      firstName: 'Alex',
+      dateOfBirth: '2010-02-01',
+      address: '1 rue A',
+      postalCode: '00100',
+      city: 'Paris',
+      phone: '0102030405',
+      email: 'alex@example.fr',
+      status: 'Actif',
+    ));
+    final created = (await repository.getStudents(classId: firstClass)).single;
+    expect(created.dateOfBirth, '2010-02-01');
+    expect(created.address, '1 rue A');
+    expect(created.postalCode, '00100');
+    expect(created.city, 'Paris');
+    expect(created.phone, '0102030405');
+    expect(created.email, 'alex@example.fr');
+    expect(created.status, 'Actif');
+
+    await repository.updateStudent(
+      id: created.id!,
+      lastName: created.lastName,
+      firstName: created.firstName,
+      dateOfBirth: '2010-02-01',
+      address: '2 rue A',
+      city: 'Lyon',
+    );
+    final updated = (await repository.getStudents(classId: firstClass)).single;
+    expect(updated.address, '2 rue A');
+    expect(updated.city, 'Lyon');
+    expect(updated.postalCode, isNull);
+    await expectLater(
+      repository.updateStudent(
+        id: created.id!,
+        lastName: created.lastName,
+        firstName: created.firstName,
+        dateOfBirth: '2010-02-30',
+      ),
+      failure(StudentFailure.invalidDateOfBirth),
+    );
+  });
+
   test(
       'external identifiers remain unique for archived students, including on edit and transfer',
       () async {

@@ -2,6 +2,8 @@ enum StudentFailure {
   invalidStudent,
   invalidLastName,
   invalidFirstName,
+  invalidDateOfBirth,
+  invalidStudentProfile,
   duplicateExternalId,
   classNotActive,
   studentNotFound,

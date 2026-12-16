@@ -20,6 +20,13 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
   late final TextEditingController _last;
   late final TextEditingController _first;
   late final TextEditingController _external;
+  late final TextEditingController _birthDate;
+  late final TextEditingController _address;
+  late final TextEditingController _postalCode;
+  late final TextEditingController _city;
+  late final TextEditingController _phone;
+  late final TextEditingController _email;
+  late final TextEditingController _status;
   bool _saving = false;
   String? _error;
 
@@ -29,6 +36,13 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
     _last = TextEditingController(text: widget.student?.lastName);
     _first = TextEditingController(text: widget.student?.firstName);
     _external = TextEditingController(text: widget.student?.externalId);
+    _birthDate = TextEditingController(text: widget.student?.dateOfBirth);
+    _address = TextEditingController(text: widget.student?.address);
+    _postalCode = TextEditingController(text: widget.student?.postalCode);
+    _city = TextEditingController(text: widget.student?.city);
+    _phone = TextEditingController(text: widget.student?.phone);
+    _email = TextEditingController(text: widget.student?.email);
+    _status = TextEditingController(text: widget.student?.status);
   }
 
   @override
@@ -36,6 +50,13 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
     _last.dispose();
     _first.dispose();
     _external.dispose();
+    _birthDate.dispose();
+    _address.dispose();
+    _postalCode.dispose();
+    _city.dispose();
+    _phone.dispose();
+    _email.dispose();
+    _status.dispose();
     super.dispose();
   }
 
@@ -71,6 +92,78 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
                     controller: _external,
                     decoration: const InputDecoration(
                         labelText: 'Identifiant externe (facultatif)'),
+                  ),
+                  TextFormField(
+                    key: const Key('student-date-of-birth'),
+                    controller: _birthDate,
+                    maxLength: 10,
+                    decoration: const InputDecoration(
+                      labelText: 'Date de naissance (AAAA-MM-JJ)',
+                    ),
+                    validator: (value) {
+                      final date = value?.trim() ?? '';
+                      if (date.isEmpty) return null;
+                      final match =
+                          RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(date);
+                      if (match == null) return 'Utilisez le format AAAA-MM-JJ.';
+                      final year = int.parse(match[1]!);
+                      final month = int.parse(match[2]!);
+                      final day = int.parse(match[3]!);
+                      final parsed = DateTime.utc(year, month, day);
+                      if (parsed.year != year ||
+                          parsed.month != month ||
+                          parsed.day != day) {
+                        return 'Date de naissance invalide.';
+                      }
+                      return null;
+                    },
+                  ),
+                  TextFormField(
+                    key: const Key('student-address'),
+                    controller: _address,
+                    maxLength: 500,
+                    decoration: const InputDecoration(labelText: 'Adresse'),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          key: const Key('student-postal-code'),
+                          controller: _postalCode,
+                          maxLength: 20,
+                          decoration:
+                              const InputDecoration(labelText: 'Code postal'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          key: const Key('student-city'),
+                          controller: _city,
+                          maxLength: 100,
+                          decoration: const InputDecoration(labelText: 'Ville'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextFormField(
+                    key: const Key('student-phone'),
+                    controller: _phone,
+                    maxLength: 50,
+                    decoration: const InputDecoration(labelText: 'Téléphone'),
+                  ),
+                  TextFormField(
+                    key: const Key('student-email'),
+                    controller: _email,
+                    maxLength: 254,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'E-mail'),
+                  ),
+                  TextFormField(
+                    key: const Key('student-status'),
+                    controller: _status,
+                    maxLength: 100,
+                    decoration: const InputDecoration(labelText: 'Statut'),
                   ),
                   if (_error != null)
                     Padding(
@@ -121,6 +214,13 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
           lastName: _last.text,
           firstName: _first.text,
           externalId: _external.text,
+          dateOfBirth: _birthDate.text,
+          address: _address.text,
+          postalCode: _postalCode.text,
+          city: _city.text,
+          phone: _phone.text,
+          email: _email.text,
+          status: _status.text,
         ));
       } else {
         await repository.updateStudent(
@@ -128,6 +228,13 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
           lastName: _last.text,
           firstName: _first.text,
           externalId: _external.text,
+          dateOfBirth: _birthDate.text,
+          address: _address.text,
+          postalCode: _postalCode.text,
+          city: _city.text,
+          phone: _phone.text,
+          email: _email.text,
+          status: _status.text,
         );
       }
       if (mounted) Navigator.pop(context, true);
