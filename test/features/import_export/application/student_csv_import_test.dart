@@ -134,8 +134,8 @@ void main() {
     final student = await (db.select(db.students)
           ..where((item) => item.id.equals(historicalStudent)))
         .getSingle();
-    expect(classroom.archivedAtUtc, isNotNull);
-    expect(student.archivedAtUtc, isNotNull);
+    expect(classroom.archivedAtUtc, '2026-12-16T00:00:00.000Z');
+    expect(student.archivedAtUtc, '2026-12-16T00:00:00.000Z');
     expect(await db.select(db.attendances).get(), hasLength(1));
   });
 

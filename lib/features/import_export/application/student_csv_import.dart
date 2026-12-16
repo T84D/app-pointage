@@ -368,7 +368,7 @@ class StudentCsvImport {
       unorm.nfc(name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase());
 
   String _timestamp() {
-    final isoTimestamp = (_clock ?? DateTime.now)().toUtc().toIso8601String();
+    final isoTimestamp = (clock ?? DateTime.now)().toUtc().toIso8601String();
     return '${isoTimestamp.substring(0, 23)}Z';
   }
 
