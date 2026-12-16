@@ -2,16 +2,48 @@ enum ImportFailure {
   invalidUtf8,
   invalidCsv,
   invalidHeader,
+  invalidMapping,
   classUnavailable,
   openSession,
   stalePreview,
-  noSelection
+  noSelection,
 }
 
 class ImportException implements Exception {
   const ImportException(this.failure, [this.line]);
   final ImportFailure failure;
   final int? line;
+}
+
+class CsvColumnMapping {
+  const CsvColumnMapping({
+    this.lastName,
+    this.firstName,
+    this.fullName,
+    this.externalId,
+    this.className,
+  });
+
+  final int? lastName;
+  final int? firstName;
+  final int? fullName;
+  final int? externalId;
+  final int? className;
+
+  bool isValidFor(int columns) {
+    final indexes = [
+      lastName,
+      firstName,
+      fullName,
+      externalId,
+      className,
+    ].whereType<int>().toList();
+    return (fullName != null
+            ? lastName == null && firstName == null
+            : lastName != null && firstName != null) &&
+        indexes.every((index) => index >= 0 && index < columns) &&
+        indexes.toSet().length == indexes.length;
+  }
 }
 
 class CsvStudentRow {
@@ -21,6 +53,7 @@ class CsvStudentRow {
     required this.firstName,
     required this.externalId,
     required this.errors,
+    this.className,
   });
 
   final int line;
@@ -28,6 +61,7 @@ class CsvStudentRow {
   final String firstName;
   final String? externalId;
   final List<String> errors;
+  final String? className;
 }
 
 enum ImportRowStatus {
@@ -39,16 +73,29 @@ enum ImportRowStatus {
 }
 
 class ImportPreviewRow {
-  const ImportPreviewRow(this.student, this.status, this.message);
+  const ImportPreviewRow(
+    this.student,
+    this.status,
+    this.message, {
+    this.targetClassId,
+    this.targetClassName,
+  });
   final CsvStudentRow student;
   final ImportRowStatus status;
   final String? message;
+  final int? targetClassId;
+  final String? targetClassName;
 }
 
 class ImportPreview {
-  const ImportPreview({required this.classId, required this.rows});
-  final int classId;
+  const ImportPreview({
+    required this.classId,
+    required this.rows,
+    required this.mapping,
+  });
+  final int? classId;
   final List<ImportPreviewRow> rows;
+  final CsvColumnMapping mapping;
 
   int count(ImportRowStatus status) =>
       rows.where((row) => row.status == status).length;

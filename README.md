@@ -70,9 +70,13 @@ Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/
 
 ## Import et export
 
-Depuis « CSV », choisissez une classe active, puis un fichier UTF-8 (BOM accepté) à séparateur `;`. La première ligne doit être `nom;prenom` ou `nom;prenom;identifiant` ; la casse des en-têtes est ignorée. Les champs contenant un point-virgule, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
+Depuis « CSV », choisissez un fichier UTF-8 (BOM accepté) à séparateur `;`. Les anciens en-têtes `nom;prenom` et `nom;prenom;identifiant` restent reconnus automatiquement, sans tenir compte de la casse. Pour les autres fichiers, associez les colonnes au nom et au prénom (séparés ou réunis), ainsi qu'éventuellement à l'identifiant et à la classe ; les colonnes inutiles sont ignorées. La correspondance peut aussi être modifiée après sélection du fichier.
 
-La prévisualisation indique les lignes rejetées et les doublons avant toute écriture. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans le fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. Les lignes retenues ne sont enregistrées qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour la classe.
+Pour une colonne de nom complet, les mots initiaux en majuscules constituent le nom, les suivants le prénom : `LE GALL Marie-Claire` donne `LE GALL` et `Marie-Claire`. Les noms sans séparation identifiable, notamment entièrement en majuscules, sont rejetés : utilisez alors des colonnes séparées. Si une colonne de classe est associée, les élèves sont répartis par classe active (sans distinction de casse et après normalisation des espaces) et les classes manquantes sont créées à la confirmation, uniquement pour les lignes retenues. Une classe archivée n'est pas réactivée. Sinon, l'import utilise la classe cible sélectionnée.
+
+Les champs contenant un point-virgule, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
+
+La prévisualisation indique les lignes rejetées, leurs classes et les doublons avant toute écriture. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans une même classe du fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. Les classes et les élèves retenus ne sont enregistrés qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour une classe concernée.
 
 L’export des présences sera implémenté ultérieurement.
 

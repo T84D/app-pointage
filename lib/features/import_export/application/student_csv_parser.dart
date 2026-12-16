@@ -7,7 +7,25 @@ import 'csv_import_models.dart';
 class StudentCsvParser {
   const StudentCsvParser();
 
-  List<CsvStudentRow> parse(List<int> bytes) {
+  List<String> headers(List<int> bytes) => _readRecords(bytes).first.fields;
+
+  CsvColumnMapping? legacyMapping(List<String> header) {
+    final normalized = header.map((field) => field.toLowerCase()).toList();
+    if (normalized.length == 2 &&
+        normalized[0] == 'nom' &&
+        normalized[1] == 'prenom') {
+      return const CsvColumnMapping(lastName: 0, firstName: 1);
+    }
+    if (normalized.length == 3 &&
+        normalized[0] == 'nom' &&
+        normalized[1] == 'prenom' &&
+        normalized[2] == 'identifiant') {
+      return const CsvColumnMapping(lastName: 0, firstName: 1, externalId: 2);
+    }
+    return null;
+  }
+
+  List<_Record> _readRecords(List<int> bytes) {
     String text;
     try {
       text = utf8.decode(bytes);
@@ -19,33 +37,85 @@ class StudentCsvParser {
     if (records.isEmpty) {
       throw const ImportException(ImportFailure.invalidHeader);
     }
-    final header =
-        records.first.fields.map((field) => field.toLowerCase()).toList();
-    final hasId = header.length == 3 && header[2] == 'identifiant';
-    if ((header.length != 2 && !hasId) ||
-        header[0] != 'nom' ||
-        header[1] != 'prenom') {
+    return records;
+  }
+
+  List<CsvStudentRow> parse(List<int> bytes, {CsvColumnMapping? mapping}) {
+    final records = _readRecords(bytes);
+    final header = records.first.fields;
+    mapping ??= legacyMapping(header);
+    if (mapping == null) {
       throw const ImportException(ImportFailure.invalidHeader);
+    }
+    if (!mapping.isValidFor(header.length)) {
+      throw const ImportException(ImportFailure.invalidMapping);
     }
     final result = <CsvStudentRow>[];
     for (final record in records.skip(1)) {
       if (record.emptyLine) continue;
       final fields = record.fields;
       if (fields.length != header.length) {
-        result.add(CsvStudentRow(
+        result.add(
+          CsvStudentRow(
             line: record.line,
             lastName: '',
             firstName: '',
             externalId: null,
-            errors: const ['Nombre de colonnes incorrect.']));
+            errors: const ['Nombre de colonnes incorrect.'],
+          ),
+        );
         continue;
       }
-      final lastName = unorm.nfc(fields[0].trim());
-      final firstName = unorm.nfc(fields[1].trim());
-      final id = hasId ? fields[2].trim() : '';
+      var lastName = '';
+      var firstName = '';
       final errors = <String>[];
-      if (fields.any((field) => field.contains('\u0000'))) {
+      final indexes = [
+        mapping.lastName,
+        mapping.firstName,
+        mapping.fullName,
+        mapping.externalId,
+        mapping.className,
+      ].whereType<int>();
+      if (indexes.any((index) => fields[index].contains('\u0000'))) {
         errors.add('Caractère nul interdit dans les champs.');
+      }
+      if (mapping.fullName != null) {
+        final parts = fields[mapping.fullName!]
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((part) => part.isNotEmpty)
+            .toList();
+        var boundary = 0;
+        while (boundary < parts.length &&
+            parts[boundary] == parts[boundary].toUpperCase() &&
+            parts[boundary] != parts[boundary].toLowerCase()) {
+          boundary++;
+        }
+        if (boundary == 0 || boundary == parts.length) {
+          errors.add(
+            'Nom complet ambigu : utilisez des colonnes nom et prénom séparées.',
+          );
+        } else {
+          lastName = parts.take(boundary).join(' ');
+          firstName = parts.skip(boundary).join(' ');
+        }
+      } else {
+        lastName = fields[mapping.lastName!].trim();
+        firstName = fields[mapping.firstName!].trim();
+      }
+      lastName = unorm.nfc(lastName);
+      firstName = unorm.nfc(firstName);
+      final id = mapping.externalId == null
+          ? ''
+          : fields[mapping.externalId!].trim();
+      final className = mapping.className == null
+          ? null
+          : unorm.nfc(
+              fields[mapping.className!].trim().replaceAll(RegExp(r'\s+'), ' '),
+            );
+      if (className != null &&
+          (className.isEmpty || className.runes.length > 100)) {
+        errors.add('Classe obligatoire, limitée à 100 caractères.');
       }
       if (lastName.isEmpty || lastName.runes.length > 100) {
         errors.add('Nom obligatoire, limité à 100 caractères.');
@@ -53,12 +123,16 @@ class StudentCsvParser {
       if (firstName.isEmpty || firstName.runes.length > 100) {
         errors.add('Prénom obligatoire, limité à 100 caractères.');
       }
-      result.add(CsvStudentRow(
+      result.add(
+        CsvStudentRow(
           line: record.line,
           lastName: lastName,
           firstName: firstName,
           externalId: id.isEmpty ? null : id,
-          errors: errors));
+          errors: errors,
+          className: className,
+        ),
+      );
     }
     return result;
   }
