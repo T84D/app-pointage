@@ -108,6 +108,7 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _saving = true;
       _error = null;
@@ -130,6 +131,7 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
           externalId: _external.text,
         );
       }
+      container.invalidate(studentsProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (error, stack) {
       final message = studentErrorMessage(error, stack);

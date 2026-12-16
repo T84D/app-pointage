@@ -1,5 +1,10 @@
-import 'package:app_pointage/data/database/app_database.dart';
+import 'dart:async';
+
+import 'package:app_pointage/data/database/app_database.dart' hide Student;
 import 'package:app_pointage/data/database/app_database_provider.dart';
+import 'package:app_pointage/data/repositories/drift_student_repository.dart';
+import 'package:app_pointage/domain/entities/student.dart';
+import 'package:app_pointage/features/students/application/student_providers.dart';
 import 'package:app_pointage/features/students/presentation/students_page.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -152,4 +157,125 @@ void main() {
         findsOneWidget);
     expect(find.text('Martin Alex'), findsOneWidget);
   });
+
+  test('disposes unused search filters', () async {
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final provider =
+        studentsProvider((classId: 1, archived: false, search: 'alex'));
+    final listener = container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    expect(container.exists(provider), isTrue);
+    listener.close();
+    await container.pump();
+    expect(container.exists(provider), isFalse);
+    container.dispose();
+  });
+
+  testWidgets('refreshes students after leaving during archive',
+      (tester) async {
+    await db.into(db.students).insert(StudentsCompanion.insert(
+          classId: 1,
+          lastName: 'Martin',
+          firstName: 'Alex',
+          createdAtUtc: '2026-12-16T08:30:00.000Z',
+        ));
+    final repository = _DelayedStudentRepository(db, delayCreate: false);
+    final container = ProviderContainer(overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      studentRepositoryProvider.overrideWithValue(repository),
+    ]);
+    final provider =
+        studentsProvider((classId: 1, archived: false, search: ''));
+    final listener = container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: StudentsPage())),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Actions pour Martin Alex'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archiver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-student-action')));
+    await tester.pump();
+    await repository.started.future;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: Text('Autre page'))),
+    ));
+    repository.release.complete();
+    await tester.pumpAndSettle();
+    expect(await container.read(provider.future), isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    listener.close();
+    await tester.pump(const Duration(milliseconds: 1));
+    container.dispose();
+  });
+
+  testWidgets('refreshes students after leaving during form save',
+      (tester) async {
+    final repository = _DelayedStudentRepository(db, delayCreate: true);
+    final container = ProviderContainer(overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      studentRepositoryProvider.overrideWithValue(repository),
+    ]);
+    final provider =
+        studentsProvider((classId: 1, archived: false, search: ''));
+    final listener = container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: StudentsPage())),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter un élève'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('student-last-name')), 'Martin');
+    await tester.enterText(find.byKey(const Key('student-first-name')), 'Alex');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pump();
+    await repository.started.future;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: Text('Autre page'))),
+    ));
+    repository.release.complete();
+    await tester.pumpAndSettle();
+    expect((await container.read(provider.future)).single.lastName, 'Martin');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    listener.close();
+    await tester.pump(const Duration(milliseconds: 1));
+    container.dispose();
+  });
+}
+
+class _DelayedStudentRepository extends DriftStudentRepository {
+  _DelayedStudentRepository(super.database, {required this.delayCreate});
+
+  final bool delayCreate;
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  Future<void> _wait() async {
+    started.complete();
+    await release.future;
+  }
+
+  @override
+  Future<void> archiveStudent(int id) async {
+    if (!delayCreate) await _wait();
+    await super.archiveStudent(id);
+  }
+
+  @override
+  Future<void> createStudent(Student student) async {
+    if (delayCreate) await _wait();
+    await super.createStudent(student);
+  }
 }

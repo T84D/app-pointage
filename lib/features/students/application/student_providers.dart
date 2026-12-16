@@ -9,8 +9,9 @@ final studentRepositoryProvider = Provider<StudentRepository>((ref) {
   return DriftStudentRepository(ref.watch(appDatabaseProvider));
 });
 
-final studentsProvider = FutureProvider.family<List<Student>,
-    ({int classId, bool archived, String search})>((ref, filter) {
+final studentsProvider = FutureProvider.autoDispose
+    .family<List<Student>, ({int classId, bool archived, String search})>(
+        (ref, filter) {
   return ref.watch(studentRepositoryProvider).getStudents(
         classId: filter.classId,
         archived: filter.archived,

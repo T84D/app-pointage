@@ -1,10 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app_pointage/data/database/app_database.dart';
 import 'package:app_pointage/data/database/app_database_provider.dart';
+import 'package:app_pointage/data/repositories/drift_student_repository.dart';
+import 'package:app_pointage/features/classes/application/class_providers.dart';
+import 'package:app_pointage/features/import_export/application/csv_import_models.dart';
 import 'package:app_pointage/features/import_export/application/csv_import_providers.dart';
+import 'package:app_pointage/features/import_export/application/student_csv_import.dart';
+import 'package:app_pointage/features/import_export/application/student_csv_parser.dart';
 import 'package:app_pointage/features/import_export/presentation/import_export_page.dart';
+import 'package:app_pointage/features/students/application/student_providers.dart';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,18 +21,14 @@ void main() {
   late AppDatabase db;
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    final id = await db
-        .into(db.classes)
-        .insert(
+    final id = await db.into(db.classes).insert(
           ClassesCompanion.insert(
             name: '6e A',
             nameKey: '6e a',
             createdAtUtc: '2026-12-16T08:30:00.000Z',
           ),
         );
-    await db
-        .into(db.students)
-        .insert(
+    await db.into(db.students).insert(
           StudentsCompanion.insert(
             classId: id,
             lastName: 'Martin',
@@ -165,4 +168,76 @@ void main() {
     expect((await db.select(db.classes).get()).single.name, '6e A');
     expect((await db.select(db.students).get()).single.lastName, 'DUPONT');
   });
+
+  testWidgets('refreshes lists after leaving during CSV import',
+      (tester) async {
+    final importer = _DelayedCsvImport(db);
+    final bytes = utf8.encode(
+      'NOM Prenom;CLASSE M\nDUPONT Lou;6e A\nDURAND Sam;5e B',
+    );
+    final container = ProviderContainer(overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      studentCsvImportProvider.overrideWithValue(importer),
+      csvFilePickerProvider.overrideWithValue(
+        () async => PickedCsv('eleves.csv', Uint8List.fromList(bytes)),
+      ),
+    ]);
+    final studentFilter =
+        studentsProvider((classId: 1, archived: false, search: ''));
+    final classListener = container.listen(classesProvider(false), (_, _) {});
+    final studentListener = container.listen(studentFilter, (_, _) {});
+    await container.read(classesProvider(false).future);
+    await container.read(studentFilter.future);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: ImportExportPage())),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir un fichier CSV'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mapping-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('import-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('import-final-confirm')));
+    await tester.pump();
+    await importer.started.future;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: Text('Autre page'))),
+    ));
+    importer.release.complete();
+    await tester.pumpAndSettle();
+    expect((await container.read(classesProvider(false).future)).length, 2);
+    expect((await container.read(studentFilter.future)).length, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    classListener.close();
+    studentListener.close();
+    await tester.pump(const Duration(milliseconds: 1));
+    container.dispose();
+  });
+}
+
+class _DelayedCsvImport extends StudentCsvImport {
+  _DelayedCsvImport(AppDatabase db)
+      : super(db, DriftStudentRepository(db), const StudentCsvParser());
+
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<int> import({
+    required ImportPreview preview,
+    required List<int> bytes,
+    required Set<int> selectedLines,
+  }) async {
+    started.complete();
+    await release.future;
+    return super.import(
+      preview: preview,
+      bytes: bytes,
+      selectedLines: selectedLines,
+    );
+  }
 }

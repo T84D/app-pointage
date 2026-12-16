@@ -47,10 +47,9 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
         data: (items) {
           final selectedClass =
               items.where((c) => c.id == _classId).firstOrNull ??
-              items.firstOrNull;
-          final preview = _preview?.classId == selectedClass?.id
-              ? _preview
-              : null;
+                  items.firstOrNull;
+          final preview =
+              _preview?.classId == selectedClass?.id ? _preview : null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -75,12 +74,12 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                   onChanged: _busy
                       ? null
                       : (id) => setState(() {
-                          _classId = id;
-                          _file = null;
-                          _preview = null;
-                          _selected.clear();
-                          _message = null;
-                        }),
+                            _classId = id;
+                            _file = null;
+                            _preview = null;
+                            _selected.clear();
+                            _message = null;
+                          }),
                 ),
               if (selectedClass == null)
                 const Text(
@@ -92,9 +91,8 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _pickAndPreview(selectedClass?.id),
+                    onPressed:
+                        _busy ? null : () => _pickAndPreview(selectedClass?.id),
                     icon: const Icon(Icons.upload_file),
                     label: const Text('Choisir un fichier CSV'),
                   ),
@@ -126,8 +124,7 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                     itemCount: preview.rows.length,
                     itemBuilder: (context, index) {
                       final row = preview.rows[index];
-                      final canSelect =
-                          row.status == ImportRowStatus.valid ||
+                      final canSelect = row.status == ImportRowStatus.valid ||
                           row.status == ImportRowStatus.potentialDuplicate ||
                           row.status == ImportRowStatus.duplicateFileId;
                       final name =
@@ -146,30 +143,29 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                         onChanged: !canSelect || _busy
                             ? null
                             : (value) => setState(() {
-                                if (value == true) {
-                                  final id = row.student.externalId;
-                                  if (id != null) {
-                                    for (final other in preview.rows) {
-                                      if (other.student.externalId == id &&
-                                          other.targetClassName
-                                                  ?.toLowerCase() ==
-                                              row.targetClassName
-                                                  ?.toLowerCase()) {
-                                        _selected.remove(other.student.line);
+                                  if (value == true) {
+                                    final id = row.student.externalId;
+                                    if (id != null) {
+                                      for (final other in preview.rows) {
+                                        if (other.student.externalId == id &&
+                                            other.targetClassName
+                                                    ?.toLowerCase() ==
+                                                row.targetClassName
+                                                    ?.toLowerCase()) {
+                                          _selected.remove(other.student.line);
+                                        }
                                       }
                                     }
+                                    _selected.add(row.student.line);
+                                  } else {
+                                    _selected.remove(row.student.line);
                                   }
-                                  _selected.add(row.student.line);
-                                } else {
-                                  _selected.remove(row.student.line);
-                                }
-                              }),
+                                }),
                         title: Text(
                           'Ligne ${row.student.line}${name.isEmpty ? '' : ' — $name'}',
                         ),
-                        subtitle: details.isEmpty
-                            ? null
-                            : Text(details.join('\n')),
+                        subtitle:
+                            details.isEmpty ? null : Text(details.join('\n')),
                         controlAffinity: ListTileControlAffinity.leading,
                       );
                     },
@@ -308,23 +304,21 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      final operation = ref
-          .read(studentCsvImportProvider)
-          .import(
+      final operation = ref.read(studentCsvImportProvider).import(
             preview: preview,
             bytes: file.bytes,
             selectedLines: Set.of(_selected),
           );
-      ref.invalidate(studentsProvider);
       final count = await operation;
+      container.invalidate(studentsProvider);
+      container.invalidate(classesProvider);
       if (!mounted) return;
-      ref.invalidate(studentsProvider);
-      ref.invalidate(classesProvider);
       setState(() {
         _preview = null;
         _file = null;
@@ -353,7 +347,8 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
           'La classe sélectionnée n’existe plus ou est archivée.',
         ImportFailure.openSession =>
           'Terminez ou annulez la session ouverte avant d’importer.',
-        ImportFailure.stalePreview => 'Les données ont changé. Sélectionnez à nouveau le fichier pour vérifier les doublons.',
+        ImportFailure.stalePreview =>
+          'Les données ont changé. Sélectionnez à nouveau le fichier pour vérifier les doublons.',
         ImportFailure.noSelection =>
           'Sélectionnez au moins une ligne à importer.',
       };

@@ -1,7 +1,9 @@
 import 'package:app_pointage/data/database/app_database.dart';
+import 'package:app_pointage/domain/entities/attendance_status.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 const _timestamp = '2026-12-16T08:30:00.000Z';
 
@@ -278,6 +280,102 @@ void main() {
       );
     },
   );
+
+  test('prevents moving an attendance into a closed session', () async {
+    await _checkClosedDestination(database);
+  });
+
+  test('upgrades the version 1 trigger without losing data', () async {
+    await database.close();
+    final sqlite = sqlite3.openInMemory();
+    final old = AppDatabase(
+      NativeDatabase.opened(sqlite, closeUnderlyingOnClose: false),
+    );
+    await _insertClass(old, name: 'Existing', nameKey: 'existing');
+    await old.customStatement(
+      'DROP TRIGGER attendances_require_open_session_for_update',
+    );
+    await old.customStatement('''
+      CREATE TRIGGER attendances_require_open_session_for_update
+      BEFORE UPDATE ON Attendances
+      WHEN NOT EXISTS (
+        SELECT 1 FROM AttendanceSessions
+        WHERE id = OLD.session_id AND status = 'open'
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'closed_session_is_immutable');
+      END
+    ''');
+    await old.customStatement('PRAGMA user_version = 1');
+    await old.close();
+
+    database = AppDatabase(NativeDatabase.opened(sqlite));
+    expect((await database.select(database.classes).get()).single.name,
+        'Existing');
+    final version =
+        await database.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 2);
+    await _checkClosedDestination(database);
+  });
+
+  test('attendance status values satisfy the SQLite constraints', () async {
+    final classId = await _insertClass(database);
+    final studentId = await _insertStudent(database, classId: classId);
+    final sessionId = await _insertSession(database, classId: classId);
+    final attendanceId = await _insertAttendance(
+      database,
+      sessionId: sessionId,
+      studentId: studentId,
+    );
+    for (final status in AttendanceStatus.values) {
+      await (database.update(database.attendances)
+            ..where((row) => row.id.equals(attendanceId)))
+          .write(AttendancesCompanion(
+        status: Value(status.databaseValue),
+        markedAtUtc: const Value(_timestamp),
+      ));
+    }
+  });
+}
+
+Future<void> _checkClosedDestination(AppDatabase database) async {
+  final classId = await _insertClass(database);
+  final closedStudent = await _insertStudent(database, classId: classId);
+  final closedSession = await _insertSession(database, classId: classId);
+  final closedAttendance = await _insertAttendance(
+    database,
+    sessionId: closedSession,
+    studentId: closedStudent,
+  );
+  await (database.update(database.attendances)
+        ..where((row) => row.id.equals(closedAttendance)))
+      .write(const AttendancesCompanion(
+    status: Value('present'),
+    markedAtUtc: Value(_timestamp),
+  ));
+  await (database.update(database.attendanceSessions)
+        ..where((row) => row.id.equals(closedSession)))
+      .write(const AttendanceSessionsCompanion(
+    status: Value('closed'),
+    closedAtUtc: Value(_timestamp),
+  ));
+  final openStudent = await _insertStudent(database, classId: classId);
+  final openSession = await _insertSession(database, classId: classId);
+  final openAttendance = await _insertAttendance(
+    database,
+    sessionId: openSession,
+    studentId: openStudent,
+  );
+  await expectLater(
+    (database.update(database.attendances)
+          ..where((row) => row.id.equals(openAttendance)))
+        .write(AttendancesCompanion(sessionId: Value(closedSession))),
+    throwsA(anything),
+  );
+  final row = await (database.select(database.attendances)
+        ..where((row) => row.id.equals(openAttendance)))
+      .getSingle();
+  expect(row.sessionId, openSession);
 }
 
 Future<int> _insertClass(
