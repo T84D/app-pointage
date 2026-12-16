@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:csv/csv.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'csv_import_models.dart';
@@ -9,20 +10,77 @@ class StudentCsvParser {
 
   List<String> headers(List<int> bytes) => _readRecords(bytes).first.fields;
 
-  CsvColumnMapping? legacyMapping(List<String> header) {
-    final normalized = header.map((field) => field.toLowerCase()).toList();
-    if (normalized.length == 2 &&
-        normalized[0] == 'nom' &&
-        normalized[1] == 'prenom') {
-      return const CsvColumnMapping(lastName: 0, firstName: 1);
+  CsvColumnDetection detectColumns(List<String> headers) {
+    final normalized = headers
+        .map(
+          (field) => unorm
+              .nfd(field.trim().toLowerCase())
+              .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+              .replaceAll(RegExp(r'\s+'), ' '),
+        )
+        .toList();
+    var ambiguous = false;
+    int? find(List<String> names) {
+      final matches = <int>[
+        for (var i = 0; i < normalized.length; i++)
+          if (names.contains(normalized[i])) i,
+      ];
+      if (matches.length > 1) ambiguous = true;
+      return matches.length == 1 ? matches.single : null;
     }
-    if (normalized.length == 3 &&
-        normalized[0] == 'nom' &&
-        normalized[1] == 'prenom' &&
-        normalized[2] == 'identifiant') {
-      return const CsvColumnMapping(lastName: 0, firstName: 1, externalId: 2);
+
+    final lastName = find(['nom']);
+    final firstName = find(['prenom']);
+    final fullName = find(['nom prenom']);
+    final externalId = find(['identifiant']);
+    final className = find(['classe', 'classe m']);
+    if (fullName != null && (lastName != null || firstName != null)) {
+      ambiguous = true;
     }
-    return null;
+    return CsvColumnDetection(
+      CsvColumnMapping(
+        lastName: lastName,
+        firstName: firstName,
+        fullName: fullName,
+        externalId: externalId,
+        className: className,
+      ),
+      ambiguous: ambiguous,
+    );
+  }
+
+  CsvColumnMapping? automaticMapping(List<String> headers) {
+    final detection = detectColumns(headers);
+    return !detection.ambiguous && detection.mapping.isValidFor(headers.length)
+        ? detection.mapping
+        : null;
+  }
+
+  String _delimiter(String text) {
+    var quoted = false;
+    var commas = 0;
+    var semicolons = 0;
+    for (var i = 0; i < text.length; i++) {
+      final char = text[i];
+      if (char == '"') {
+        if (quoted && i + 1 < text.length && text[i + 1] == '"') {
+          i++;
+        } else {
+          quoted = !quoted;
+        }
+      } else if (!quoted) {
+        if (char == '\r' || char == '\n') break;
+        if (char == ',') commas++;
+        if (char == ';') semicolons++;
+      }
+    }
+    if (commas > 0 && semicolons > 0) {
+      throw const ImportException(ImportFailure.ambiguousDelimiter);
+    }
+    if (commas == 0 && semicolons == 0) {
+      return ';';
+    }
+    return commas > 0 ? ',' : ';';
   }
 
   List<_Record> _readRecords(List<int> bytes) {
@@ -33,7 +91,7 @@ class StudentCsvParser {
       throw const ImportException(ImportFailure.invalidUtf8);
     }
     if (text.startsWith('\uFEFF')) text = text.substring(1);
-    final records = _records(text);
+    final records = _records(text, _delimiter(text));
     if (records.isEmpty) {
       throw const ImportException(ImportFailure.invalidHeader);
     }
@@ -43,7 +101,7 @@ class StudentCsvParser {
   List<CsvStudentRow> parse(List<int> bytes, {CsvColumnMapping? mapping}) {
     final records = _readRecords(bytes);
     final header = records.first.fields;
-    mapping ??= legacyMapping(header);
+    mapping ??= automaticMapping(header);
     if (mapping == null) {
       throw const ImportException(ImportFailure.invalidHeader);
     }
@@ -68,6 +126,7 @@ class StudentCsvParser {
       }
       var lastName = '';
       var firstName = '';
+      String? rawFullName;
       final errors = <String>[];
       final indexes = [
         mapping.lastName,
@@ -80,7 +139,8 @@ class StudentCsvParser {
         errors.add('Caractère nul interdit dans les champs.');
       }
       if (mapping.fullName != null) {
-        final parts = fields[mapping.fullName!]
+        rawFullName = fields[mapping.fullName!].trim();
+        final parts = rawFullName
             .trim()
             .split(RegExp(r'\s+'))
             .where((part) => part.isNotEmpty)
@@ -131,30 +191,36 @@ class StudentCsvParser {
           externalId: id.isEmpty ? null : id,
           errors: errors,
           className: className,
+          rawFullName: rawFullName,
         ),
       );
     }
     return result;
   }
 
-  // The CSV package does not expose physical line positions and accepts
-  // quotes in unquoted fields; keep both validation and positions here.
-  List<_Record> _records(String text) {
+  // Validate quoting and keep physical line positions, which csv does not expose.
+  List<_Record> _records(String text, String delimiter) {
     final records = <_Record>[];
-    var fields = <String>[];
-    var field = StringBuffer();
     var line = 1;
     var startLine = 1;
+    var startOffset = 0;
     var quoted = false;
     var closed = false;
     var fieldStarted = false;
     var content = false;
 
-    void finishRecord() {
-      fields.add(field.toString());
+    void finishRecord(int endOffset) {
+      final raw = text.substring(startOffset, endOffset);
+      final fields = content
+          ? CsvToListConverter(
+              fieldDelimiter: delimiter,
+              eol: '\n',
+              shouldParseNumbers: false,
+              allowInvalid: false,
+              convertEmptyTo: '',
+            ).convert<String>(raw).single
+          : <String>[''];
       records.add(_Record(startLine, fields, !content));
-      fields = [];
-      field = StringBuffer();
       fieldStarted = false;
       closed = false;
       content = false;
@@ -165,7 +231,6 @@ class StudentCsvParser {
       if (quoted) {
         if (char == '"') {
           if (i + 1 < text.length && text[i + 1] == '"') {
-            field.write('"');
             i++;
           } else {
             quoted = false;
@@ -175,27 +240,26 @@ class StudentCsvParser {
           if (char == '\r' && (i + 1 >= text.length || text[i + 1] != '\n')) {
             throw ImportException(ImportFailure.invalidCsv, line);
           }
-          field.write(char);
           if (char == '\n') line++;
         }
         continue;
       }
-      if (char == ';') {
-        fields.add(field.toString());
-        field = StringBuffer();
+      if (char == delimiter) {
         fieldStarted = false;
         closed = false;
         content = true;
       } else if (char == '\n' || char == '\r') {
+        final endOffset = i;
         if (char == '\r') {
           if (i + 1 >= text.length || text[i + 1] != '\n') {
             throw ImportException(ImportFailure.invalidCsv, line);
           }
           i++;
         }
-        finishRecord();
+        finishRecord(endOffset);
         line++;
         startLine = line;
+        startOffset = i + 1;
       } else if (char == '"') {
         if (fieldStarted || closed) {
           throw ImportException(ImportFailure.invalidCsv, line);
@@ -205,13 +269,12 @@ class StudentCsvParser {
         content = true;
       } else {
         if (closed) throw ImportException(ImportFailure.invalidCsv, line);
-        field.write(char);
         fieldStarted = true;
         if (char.trim().isNotEmpty) content = true;
       }
     }
     if (quoted) throw ImportException(ImportFailure.invalidCsv, startLine);
-    if (fieldStarted || fields.isNotEmpty || content) finishRecord();
+    if (fieldStarted || content) finishRecord(text.length);
     return records;
   }
 }

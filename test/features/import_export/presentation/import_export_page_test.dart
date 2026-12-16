@@ -54,22 +54,42 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('requires preview and confirmation, with opt-in for homonyms', (
+  Future<void> choose(WidgetTester tester) async {
+    await tester.tap(find.text('Choisir un fichier CSV'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> preview(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('mapping-next')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirm(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('import-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('import-final-confirm')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('legacy format previews and requires confirmation for homonyms', (
     tester,
   ) async {
     await start(
       tester,
       utf8.encode('nom;prenom\nMartin;Alex\nDupont;Lou\n;Sam'),
     );
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Valides : 1'), findsOneWidget);
-    expect(find.textContaining('Doublons potentiels : 1'), findsOneWidget);
+    await choose(tester);
+    expect(find.textContaining('Étape 2 sur 4'), findsOneWidget);
+    await preview(tester);
+    expect(find.textContaining('Élèves détectés : 3'), findsOneWidget);
+    expect(find.textContaining('Doublons : 1'), findsOneWidget);
+    expect(find.textContaining('Lignes invalides : 1'), findsOneWidget);
     expect((await db.select(db.students).get()).length, 1);
     await tester.tap(find.byKey(const ValueKey('import-row-2')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('import-confirm')));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Étape 4 sur 4'), findsOneWidget);
     expect((await db.select(db.students).get()).length, 1);
     await tester.tap(find.byKey(const Key('import-final-confirm')));
     await tester.pumpAndSettle();
@@ -79,35 +99,84 @@ void main() {
 
   testWidgets('shows an invalid UTF-8 error without writing', (tester) async {
     await start(tester, [0xff]);
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
+    await choose(tester);
     expect(find.text('Le fichier doit être encodé en UTF-8.'), findsOneWidget);
-    expect(find.byKey(const Key('import-confirm')), findsNothing);
     expect((await db.select(db.students).get()).length, 1);
   });
 
-  testWidgets('allows choosing only one row for a repeated file identifier', (
-    tester,
-  ) async {
+  testWidgets('allows choosing only one repeated identifier', (tester) async {
     await start(tester, utf8.encode('nom;prenom;identifiant\nA;B;42\nC;D;42'));
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
+    await choose(tester);
+    await preview(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('import-row-3')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('import-row-3')));
     await tester.pumpAndSettle();
-    expect(find.text('Importer 1 élève(s)'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('import-confirm')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('import-final-confirm')));
-    await tester.pumpAndSettle();
-    final imported = (await db.select(db.students).get())
-        .where((student) => student.externalId == '42')
-        .single;
+    expect(find.text('Continuer avec 1 élève(s)'), findsOneWidget);
+    await confirm(tester);
+    final imported = (await db.select(db.students).get()).singleWhere(
+      (student) => student.externalId == '42',
+    );
     expect(imported.lastName, 'C');
   });
 
-  testWidgets('allows mapping school columns before creating classes', (
+  testWidgets('groups Unicode class names and ignores rejected rows when selecting IDs', (tester) async {
+    await start(tester, utf8.encode(
+      'nom;prenom;classe;identifiant\n'
+      'A;B;Straße;42\nC;D;STRASSE;42\n;Sam;;42',
+    ));
+    await choose(tester);
+    await preview(tester);
+    expect(find.textContaining('Classes détectées : 1'), findsOneWidget);
+    expect(find.textContaining('Classes à créer : 1'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('import-row-3')));
+    await tester.tap(find.byKey(const ValueKey('import-row-3')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Continuer avec 1 élève(s)'), findsOneWidget);
+    await confirm(tester);
+    expect((await db.select(db.classes).get()).length, 2);
+  });
+
+  testWidgets('detects school columns and confirms new classes explicitly', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      utf8.encode(
+        'NOM Prenom,ADRESSE M,CLASSE M\n'
+        'DUPONT Lou,"12, rue",6e A\n'
+        'DA SILVA Sarah Marie,privé,5e B\n'
+        'DURAND SAM,privé,5e B',
+      ),
+    );
+    await choose(tester);
+    expect(find.text('Nom complet : NOM Prenom'), findsOneWidget);
+    expect(find.text('Classe : CLASSE M'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mapping-Nom + prénom')), findsNothing);
+    await preview(tester);
+    expect(find.textContaining('Élèves détectés : 3'), findsOneWidget);
+    expect(find.textContaining('Classes détectées : 2'), findsOneWidget);
+    expect(find.textContaining('Classes à créer : 1'), findsOneWidget);
+    expect(find.textContaining('Lignes invalides : 1'), findsOneWidget);
+    expect((await db.select(db.classes).get()).length, 1);
+    await tester.tap(find.byKey(const Key('import-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Classes à créer : 5e B'), findsOneWidget);
+    expect((await db.select(db.classes).get()).length, 1);
+    expect((await db.select(db.students).get()).length, 1);
+    await tester.tap(find.byKey(const Key('import-final-confirm')));
+    await tester.pumpAndSettle();
+    final classes = await db.select(db.classes).get();
+    final created = classes.singleWhere((c) => c.name == '5e B');
+    final imported = (await db.select(db.students).get()).singleWhere(
+      (s) => s.firstName == 'Sarah Marie',
+    );
+    expect(imported.lastName, 'DA SILVA');
+    expect(imported.classId, created.id);
+  });
+
+  testWidgets('permits manual matching when columns are not recognized', (
     tester,
   ) async {
     await start(
@@ -116,69 +185,63 @@ void main() {
         'Identité;Divers;Groupe\nDUPONT Lou;ignoré;6e A\nDURAND Sam;ignoré;5e B',
       ),
     );
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
-    expect(find.text('Correspondance des colonnes'), findsOneWidget);
+    await choose(tester);
     await tester.tap(find.byKey(const ValueKey('mapping-Nom + prénom')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1 — Identité').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('mapping-Classe')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mapping-Classe')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('3 — Groupe').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('mapping-confirm')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mapping-confirm')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Valides : 2'), findsOneWidget);
-    expect(find.textContaining('5e B (à créer)'), findsOneWidget);
-    expect((await db.select(db.classes).get()).length, 1);
-    await tester.tap(find.byKey(const Key('import-confirm')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('import-final-confirm')));
-    await tester.pumpAndSettle();
-    expect(find.text('2 élève(s) importé(s).'), findsOneWidget);
-    final classes = await db.select(db.classes).get();
-    expect(classes.length, 2);
-    final created = classes.singleWhere((c) => c.name == '5e B');
-    final imported = (await db.select(db.students).get()).singleWhere(
-      (s) => s.firstName == 'Sam',
-    );
-    expect(imported.classId, created.id);
-    await tester.tap(find.byType(DropdownButtonFormField<int>).first);
-    await tester.pumpAndSettle();
-    expect(find.text('5e B'), findsWidgets);
+    await preview(tester);
+    expect(find.textContaining('Élèves détectés : 2'), findsOneWidget);
+    await confirm(tester);
+    expect((await db.select(db.classes).get()).length, 2);
   });
 
-  testWidgets('ignores rejected rows when selecting a repeated identifier',
-      (tester) async {
-    await start(tester, utf8.encode(
-      'nom;prenom;identifiant\nA;B;42\nC;D;42\n;Sam;42',
-    ));
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('import-row-3')));
-    await tester.tap(find.byKey(const ValueKey('import-row-3')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Importer 1 élève(s)'), findsOneWidget);
-  });
-
-  testWidgets('imports mapped classes when no active class exists', (
+  testWidgets('can correct automatically detected columns before preview', (
     tester,
   ) async {
+    await start(tester, utf8.encode('nom,prenom,classe\nDupont,Lou,5e B'));
+    await choose(tester);
+    await tester.tap(find.text('Modifier la correspondance'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('mapping-Classe')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mapping-Classe')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Non utilisé').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('mapping-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mapping-confirm')));
+    await tester.pumpAndSettle();
+    await preview(tester);
+    expect(find.textContaining('Classes à créer : 0'), findsOneWidget);
+    await confirm(tester);
+    expect((await db.select(db.classes).get()).length, 1);
+    expect(
+      (await db.select(db.students).get())
+          .singleWhere((student) => student.lastName == 'Dupont')
+          .classId,
+      (await db.select(db.classes).get()).single.id,
+    );
+  });
+
+  testWidgets('imports into new classes when none exist', (tester) async {
     await db.delete(db.students).go();
     await db.delete(db.classes).go();
     await start(tester, utf8.encode('NOM Prenom;CLASSE M\nDUPONT Lou;6e A'));
-    await tester.tap(find.text('Choisir un fichier CSV'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mapping-confirm')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Valides : 1'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('import-confirm')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('import-final-confirm')));
-    await tester.pumpAndSettle();
+    await choose(tester);
+    await preview(tester);
+    await confirm(tester);
     expect((await db.select(db.classes).get()).single.name, '6e A');
     expect((await db.select(db.students).get()).single.lastName, 'DUPONT');
   });
@@ -209,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choisir un fichier CSV'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mapping-confirm')));
+    await tester.tap(find.byKey(const Key('mapping-next')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('import-confirm')));
     await tester.pumpAndSettle();

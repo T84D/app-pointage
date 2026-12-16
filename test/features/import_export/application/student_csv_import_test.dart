@@ -5,7 +5,7 @@ import 'package:app_pointage/data/repositories/drift_student_repository.dart';
 import 'package:app_pointage/features/import_export/application/csv_import_models.dart';
 import 'package:app_pointage/features/import_export/application/student_csv_import.dart';
 import 'package:app_pointage/features/import_export/application/student_csv_parser.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -300,4 +300,30 @@ void main() {
       failure(ImportFailure.openSession),
     );
   });
+
+  test(
+    'comma export is previewed without writes and imported atomically',
+    () async {
+      final bytes = utf8.encode(
+        'NOM Prenom,ADRESSE M,CLASSE M\n'
+        'DA SILVA Sarah Marie,"12, rue",A\n'
+        'REFUS Sam,adresse,Nouvelle',
+      );
+      final preview = await importer.preview(null, bytes);
+      expect(preview.rows.map((row) => row.targetClassName), ['A', 'Nouvelle']);
+      expect(preview.rows.first.targetClassId, classId);
+      expect(preview.rows.last.targetClassId, isNull);
+      expect((await db.select(db.classes).get()).length, 1);
+      expect(await db.select(db.students).get(), isEmpty);
+      await db.customStatement(
+        "CREATE TRIGGER test_import_failure BEFORE INSERT ON Students WHEN NEW.last_name = 'REFUS' BEGIN SELECT RAISE(ABORT, 'test_failure'); END",
+      );
+      await expectLater(
+        importer.import(preview: preview, bytes: bytes, selectedLines: {2, 3}),
+        throwsA(anything),
+      );
+      expect((await db.select(db.classes).get()).length, 1);
+      expect(await db.select(db.students).get(), isEmpty);
+    },
+  );
 }

@@ -36,18 +36,70 @@ void main() {
       () => parser.parse([0xff, 0xfe]),
       failure(ImportFailure.invalidUtf8),
     );
-    for (final header in [
-      '',
-      'prenom;nom',
-      'nom;prenom;extra',
-      'nom,prenom',
-      'nom;prenom;identifiant;extra',
-    ]) {
+    for (final header in ['', 'nom', 'prenom;classe', 'nom;nom;prenom']) {
       expect(
         () => parser.parse(utf8.encode(header)),
         failure(ImportFailure.invalidHeader),
       );
     }
+  });
+
+  test('detects comma-separated school exports and keeps quoted content', () {
+    final bytes = utf8.encode(
+      '\uFEFF"NOM Prenom",DATE NAISSANCE M,ADRESSE M,CLASSE M\n'
+      '"DA SILVA Sarah Marie","01/01/2010","12, rue des Lilas","6e A"\n'
+      '"COLIN Léa-Rose",,"a; b","5e B"\n'
+      '"DUPONT ALEX",,,"5e B"',
+    );
+    final headers = parser.headers(bytes);
+    final mapping = parser.automaticMapping(headers);
+    expect(mapping, isNotNull);
+    expect(mapping!.fullName, 0);
+    expect(mapping.className, 3);
+    final rows = parser.parse(bytes);
+    expect(rows[0].lastName, 'DA SILVA');
+    expect(rows[0].firstName, 'Sarah Marie');
+    expect(rows[0].className, '6e A');
+    expect(rows[1].firstName, 'Léa-Rose');
+    expect(rows[2].errors.join(' '), contains('ambigu'));
+    expect(rows[2].lastName, isEmpty);
+    expect(rows[2].rawFullName, 'DUPONT ALEX');
+  });
+
+  test('does not guess duplicated or conflicting recognized headers', () {
+    for (final header in [
+      'nom;nom;prenom',
+      'nom;prenom;nom prenom',
+      'nom;prenom;classe;classe m',
+      'nom;prenom;identifiant;identifiant',
+    ]) {
+      final headers = parser.headers(utf8.encode(header));
+      expect(parser.detectColumns(headers).ambiguous, isTrue);
+      expect(parser.automaticMapping(headers), isNull);
+    }
+    expect(
+      () => parser.headers(utf8.encode('nom;prenom,classe')),
+      failure(ImportFailure.ambiguousDelimiter),
+    );
+  });
+
+  test('accepts a single full-name column and quoted multiline cells', () {
+    final single = parser.parse(
+      utf8.encode('NOM Prenom\nDA SILVA Sarah Marie'),
+    );
+    expect(single.single.lastName, 'DA SILVA');
+    expect(single.single.firstName, 'Sarah Marie');
+    final rows = parser.parse(
+      utf8.encode(
+        'nom,prenom,identifiant,autre\r\n'
+        '"Du,pont",Lou,001,"ligne 1\r\nligne 2"\r\n'
+        'Martin,Sam,002,"A; B"',
+      ),
+    );
+    expect(rows.first.lastName, 'Du,pont');
+    expect(rows.first.externalId, '001');
+    expect(rows.last.line, 4);
+    expect(rows.last.externalId, '002');
   });
 
   test('rejects broken quoting and lone CR, and reports invalid rows', () {
