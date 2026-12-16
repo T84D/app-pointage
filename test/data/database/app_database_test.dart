@@ -19,8 +19,9 @@ void main() {
   });
 
   test('enables SQLite foreign key enforcement', () async {
-    final result =
-        await database.customSelect('PRAGMA foreign_keys').getSingle();
+    final result = await database
+        .customSelect('PRAGMA foreign_keys')
+        .getSingle();
 
     expect(result.read<int>('foreign_keys'), 1);
   });
@@ -37,9 +38,7 @@ void main() {
 
       await (database.update(database.classes)
             ..where((row) => row.id.equals(classId)))
-          .write(const ClassesCompanion(
-        archivedAtUtc: Value(_timestamp),
-      ));
+          .write(const ClassesCompanion(archivedAtUtc: Value(_timestamp)));
 
       await _insertClass(database, name: '3a', nameKey: '3a');
     },
@@ -82,8 +81,7 @@ void main() {
 
     await (database.update(
       database.attendances,
-    )..where((row) => row.id.equals(attendanceId)))
-        .write(
+    )..where((row) => row.id.equals(attendanceId))).write(
       const AttendancesCompanion(
         status: Value('present'),
         markedAtUtc: Value(_timestamp),
@@ -92,8 +90,7 @@ void main() {
 
     await (database.update(
       database.attendanceSessions,
-    )..where((row) => row.id.equals(sessionId)))
-        .write(
+    )..where((row) => row.id.equals(sessionId))).write(
       const AttendanceSessionsCompanion(
         status: Value('closed'),
         closedAtUtc: Value(_timestamp),
@@ -131,15 +128,13 @@ void main() {
     await expectLater(
       (database.delete(
         database.classes,
-      )..where((row) => row.id.equals(classId)))
-          .go(),
+      )..where((row) => row.id.equals(classId))).go(),
       throwsA(anything),
     );
     await expectLater(
       (database.delete(
         database.students,
-      )..where((row) => row.id.equals(studentId)))
-          .go(),
+      )..where((row) => row.id.equals(studentId))).go(),
       throwsA(anything),
     );
   });
@@ -156,8 +151,7 @@ void main() {
 
     await (database.delete(
       database.attendanceSessions,
-    )..where((row) => row.id.equals(sessionId)))
-        .go();
+    )..where((row) => row.id.equals(sessionId))).go();
 
     expect(await database.select(database.attendances).get(), isEmpty);
   });
@@ -166,7 +160,9 @@ void main() {
     final classId = await _insertClass(database);
 
     await expectLater(
-      database.into(database.attendanceSessions).insert(
+      database
+          .into(database.attendanceSessions)
+          .insert(
             AttendanceSessionsCompanion.insert(
               classId: classId,
               classNameSnapshot: '3A',
@@ -181,7 +177,9 @@ void main() {
     final studentId = await _insertStudent(database, classId: classId);
     final sessionId = await _insertSession(database, classId: classId);
     await expectLater(
-      database.into(database.attendances).insert(
+      database
+          .into(database.attendances)
+          .insert(
             AttendancesCompanion.insert(
               sessionId: sessionId,
               studentId: studentId,
@@ -214,17 +212,13 @@ void main() {
       await expectLater(
         (database.update(database.classes)
               ..where((row) => row.id.equals(classId)))
-            .write(const ClassesCompanion(
-          archivedAtUtc: Value(_timestamp),
-        )),
+            .write(const ClassesCompanion(archivedAtUtc: Value(_timestamp))),
         throwsA(anything),
       );
       await expectLater(
         (database.update(database.students)
               ..where((row) => row.id.equals(studentId)))
-            .write(const StudentsCompanion(
-          archivedAtUtc: Value(_timestamp),
-        )),
+            .write(const StudentsCompanion(archivedAtUtc: Value(_timestamp))),
         throwsA(anything),
       );
       await expectLater(
@@ -236,8 +230,7 @@ void main() {
       await expectLater(
         (database.update(
           database.attendanceSessions,
-        )..where((row) => row.id.equals(sessionId)))
-            .write(
+        )..where((row) => row.id.equals(sessionId))).write(
           const AttendanceSessionsCompanion(
             status: Value('closed'),
             closedAtUtc: Value(_timestamp),
@@ -248,8 +241,7 @@ void main() {
 
       await (database.update(
         database.attendances,
-      )..where((row) => row.id.equals(attendanceId)))
-          .write(
+      )..where((row) => row.id.equals(attendanceId))).write(
         const AttendancesCompanion(
           status: Value('present'),
           markedAtUtc: Value(_timestamp),
@@ -257,8 +249,7 @@ void main() {
       );
       await (database.update(
         database.attendanceSessions,
-      )..where((row) => row.id.equals(sessionId)))
-          .write(
+      )..where((row) => row.id.equals(sessionId))).write(
         const AttendanceSessionsCompanion(
           status: Value('closed'),
           closedAtUtc: Value(_timestamp),
@@ -268,8 +259,7 @@ void main() {
       await expectLater(
         (database.delete(
           database.attendanceSessions,
-        )..where((row) => row.id.equals(sessionId)))
-            .go(),
+        )..where((row) => row.id.equals(sessionId))).go(),
         throwsA(anything),
       );
       await expectLater(
@@ -285,15 +275,25 @@ void main() {
     await _checkClosedDestination(database);
   });
 
-  test('upgrades the version 1 trigger without losing data', () async {
+  test('prevents reassignment of sessions and attendance', () async {
+    await _checkAssignmentProtection(database);
+  });
+
+  test('upgrades the version 1 triggers without losing data', () async {
     await database.close();
     final sqlite = sqlite3.openInMemory();
     final old = AppDatabase(
       NativeDatabase.opened(sqlite, closeUnderlyingOnClose: false),
     );
     await _insertClass(old, name: 'Existing', nameKey: 'existing');
+    await _insertClass(old, name: 'Straße', nameKey: 'straße');
+    await _insertClass(old, name: 'STRASSE', nameKey: 'strasse');
     await old.customStatement(
       'DROP TRIGGER attendances_require_open_session_for_update',
+    );
+    await old.customStatement('DROP TRIGGER attendances_prevent_reassignment');
+    await old.customStatement(
+      'DROP TRIGGER attendance_sessions_prevent_class_change',
     );
     await old.customStatement('''
       CREATE TRIGGER attendances_require_open_session_for_update
@@ -310,12 +310,43 @@ void main() {
     await old.close();
 
     database = AppDatabase(NativeDatabase.opened(sqlite));
-    expect((await database.select(database.classes).get()).single.name,
-        'Existing');
-    final version =
-        await database.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 2);
+    expect(
+      (await database.select(database.classes).get()).map((row) => row.name),
+      containsAll(['Existing', 'Straße', 'STRASSE']),
+    );
+    final version = await database
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    expect(version.read<int>('user_version'), 3);
     await _checkClosedDestination(database);
+    await _checkAssignmentProtection(database);
+  });
+
+  test('upgrades version 2 without changing existing classes', () async {
+    await database.close();
+    final sqlite = sqlite3.openInMemory();
+    final old = AppDatabase(
+      NativeDatabase.opened(sqlite, closeUnderlyingOnClose: false),
+    );
+    await _insertClass(old, name: 'Existing', nameKey: 'existing');
+    await old.customStatement('DROP TRIGGER attendances_prevent_reassignment');
+    await old.customStatement(
+      'DROP TRIGGER attendance_sessions_prevent_class_change',
+    );
+    await old.customStatement('PRAGMA user_version = 2');
+    await old.close();
+
+    database = AppDatabase(NativeDatabase.opened(sqlite));
+    expect(
+      (await database.select(database.classes).get()).single.name,
+      'Existing',
+    );
+    expect(
+      (await database.customSelect('PRAGMA user_version').getSingle())
+          .read<int>('user_version'),
+      3,
+    );
+    await _checkAssignmentProtection(database);
   });
 
   test('attendance status values satisfy the SQLite constraints', () async {
@@ -328,14 +359,70 @@ void main() {
       studentId: studentId,
     );
     for (final status in AttendanceStatus.values) {
-      await (database.update(database.attendances)
-            ..where((row) => row.id.equals(attendanceId)))
-          .write(AttendancesCompanion(
-        status: Value(status.databaseValue),
-        markedAtUtc: const Value(_timestamp),
-      ));
+      await (database.update(
+        database.attendances,
+      )..where((row) => row.id.equals(attendanceId))).write(
+        AttendancesCompanion(
+          status: Value(status.databaseValue),
+          markedAtUtc: const Value(_timestamp),
+        ),
+      );
     }
   });
+}
+
+Future<void> _checkAssignmentProtection(AppDatabase database) async {
+  final classA = await _insertClass(
+    database,
+    name: 'Assignment A',
+    nameKey: 'assignment a',
+  );
+  final classB = await _insertClass(
+    database,
+    name: 'Assignment B',
+    nameKey: 'assignment b',
+  );
+  final studentA = await _insertStudent(database, classId: classA);
+  final studentB = await _insertStudent(database, classId: classB);
+  Future<int> session(int classId, String name) => database
+      .into(database.attendanceSessions)
+      .insert(
+        AttendanceSessionsCompanion.insert(
+          classId: classId,
+          classNameSnapshot: name,
+          sessionDate: '2026-12-16',
+          startedAtUtc: _timestamp,
+          status: 'open',
+        ),
+      );
+  final sessionA = await session(classA, 'Assignment A');
+  final sessionB = await session(classB, 'Assignment B');
+  final attendance = await _insertAttendance(
+    database,
+    sessionId: sessionA,
+    studentId: studentA,
+  );
+  final update = database.update(database.attendances)
+    ..where((row) => row.id.equals(attendance));
+  await expectLater(
+    update.write(AttendancesCompanion(sessionId: Value(sessionB))),
+    throwsA(anything),
+  );
+  await expectLater(
+    update.write(AttendancesCompanion(studentId: Value(studentB))),
+    throwsA(anything),
+  );
+  await expectLater(
+    (database.update(database.attendanceSessions)
+          ..where((row) => row.id.equals(sessionA)))
+        .write(AttendanceSessionsCompanion(classId: Value(classB))),
+    throwsA(anything),
+  );
+  final saved = await (database.select(
+    database.attendances,
+  )..where((row) => row.id.equals(attendance))).getSingle();
+  expect(saved.sessionId, sessionA);
+  expect(saved.studentId, studentA);
 }
 
 Future<void> _checkClosedDestination(AppDatabase database) async {
@@ -347,18 +434,22 @@ Future<void> _checkClosedDestination(AppDatabase database) async {
     sessionId: closedSession,
     studentId: closedStudent,
   );
-  await (database.update(database.attendances)
-        ..where((row) => row.id.equals(closedAttendance)))
-      .write(const AttendancesCompanion(
-    status: Value('present'),
-    markedAtUtc: Value(_timestamp),
-  ));
-  await (database.update(database.attendanceSessions)
-        ..where((row) => row.id.equals(closedSession)))
-      .write(const AttendanceSessionsCompanion(
-    status: Value('closed'),
-    closedAtUtc: Value(_timestamp),
-  ));
+  await (database.update(
+    database.attendances,
+  )..where((row) => row.id.equals(closedAttendance))).write(
+    const AttendancesCompanion(
+      status: Value('present'),
+      markedAtUtc: Value(_timestamp),
+    ),
+  );
+  await (database.update(
+    database.attendanceSessions,
+  )..where((row) => row.id.equals(closedSession))).write(
+    const AttendanceSessionsCompanion(
+      status: Value('closed'),
+      closedAtUtc: Value(_timestamp),
+    ),
+  );
   final openStudent = await _insertStudent(database, classId: classId);
   final openSession = await _insertSession(database, classId: classId);
   final openAttendance = await _insertAttendance(
@@ -372,9 +463,9 @@ Future<void> _checkClosedDestination(AppDatabase database) async {
         .write(AttendancesCompanion(sessionId: Value(closedSession))),
     throwsA(anything),
   );
-  final row = await (database.select(database.attendances)
-        ..where((row) => row.id.equals(openAttendance)))
-      .getSingle();
+  final row = await (database.select(
+    database.attendances,
+  )..where((row) => row.id.equals(openAttendance))).getSingle();
   expect(row.sessionId, openSession);
 }
 
@@ -383,7 +474,9 @@ Future<int> _insertClass(
   String name = '3A',
   String nameKey = '3a',
 }) {
-  return database.into(database.classes).insert(
+  return database
+      .into(database.classes)
+      .insert(
         ClassesCompanion.insert(
           name: name,
           nameKey: nameKey,
@@ -393,7 +486,9 @@ Future<int> _insertClass(
 }
 
 Future<int> _insertStudent(AppDatabase database, {required int classId}) {
-  return database.into(database.students).insert(
+  return database
+      .into(database.students)
+      .insert(
         StudentsCompanion.insert(
           classId: classId,
           lastName: 'Martin',
@@ -404,7 +499,9 @@ Future<int> _insertStudent(AppDatabase database, {required int classId}) {
 }
 
 Future<int> _insertSession(AppDatabase database, {required int classId}) {
-  return database.into(database.attendanceSessions).insert(
+  return database
+      .into(database.attendanceSessions)
+      .insert(
         AttendanceSessionsCompanion.insert(
           classId: classId,
           classNameSnapshot: '3A',
@@ -420,7 +517,9 @@ Future<int> _insertAttendance(
   required int sessionId,
   required int studentId,
 }) {
-  return database.into(database.attendances).insert(
+  return database
+      .into(database.attendances)
+      .insert(
         AttendancesCompanion.insert(
           sessionId: sessionId,
           studentId: studentId,

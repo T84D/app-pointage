@@ -20,8 +20,9 @@ class _ClassFormDialogState extends State<ClassFormDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.classroom?.name);
-    _descriptionController =
-        TextEditingController(text: widget.classroom?.description);
+    _descriptionController = TextEditingController(
+      text: widget.classroom?.description,
+    );
   }
 
   @override
@@ -37,50 +38,52 @@ class _ClassFormDialogState extends State<ClassFormDialog> {
 
     return AlertDialog(
       title: Text(isEditing ? 'Modifier la classe' : 'Créer une classe'),
-      content: Form(
-        key: _formKey,
-        child: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                key: const Key('class-name'),
-                controller: _nameController,
-                autofocus: true,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Nom de la classe',
-                  hintText: 'Ex. 6e A',
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  key: const Key('class-name'),
+                  controller: _nameController,
+                  autofocus: true,
+                  maxLength: 100,
+                  decoration: const InputDecoration(
+                    labelText: 'Nom de la classe',
+                    hintText: 'Ex. 6e A',
+                  ),
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) {
+                      return 'Le nom de la classe est obligatoire.';
+                    }
+                    if (name.runes.length > 100) {
+                      return 'Le nom ne peut pas dépasser 100 caractères.';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  final name = value?.trim() ?? '';
-                  if (name.isEmpty) {
-                    return 'Le nom de la classe est obligatoire.';
-                  }
-                  if (name.runes.length > 100) {
-                    return 'Le nom ne peut pas dépasser 100 caractères.';
-                  }
-                  return null;
-                },
-              ),
-              TextFormField(
-                key: const Key('class-description'),
-                controller: _descriptionController,
-                maxLength: 500,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Description (facultative)',
-                  alignLabelWithHint: true,
+                TextFormField(
+                  key: const Key('class-description'),
+                  controller: _descriptionController,
+                  maxLength: 500,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Description (facultative)',
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) {
+                    if ((value ?? '').runes.length > 500) {
+                      return 'La description ne peut pas dépasser 500 caractères.';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if ((value ?? '').runes.length > 500) {
-                    return 'La description ne peut pas dépasser 500 caractères.';
-                  }
-                  return null;
-                },
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

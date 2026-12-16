@@ -4,7 +4,7 @@
 
 Les quatre tables, index et contraintes de colonnes sont déclarés dans `tables.dart`. Les règles inter-tables exprimables en SQL sont installées comme déclencheurs dans `triggers.dart`. Le schéma SQL lisible est maintenu dans [`../../../docs/sqlite-schema.sql`](../../../docs/sqlite-schema.sql).
 
-SQLite garantit l’unicité de `name_key`, mais ne sait pas calculer ni vérifier la normalisation Unicode NFC et le case-folding complet spécifiés pour cette valeur. La future couche d’écriture devra toujours calculer cette clé. Les contraintes temporelles imposent une forme ISO-8601 UTC et sa parseabilité SQLite ; la validation stricte des dates calendaires reste à la charge de la couche applicative.
+SQLite garantit l’unicité de `name_key`, mais ne sait pas calculer la normalisation Unicode NFC et le case-folding complet. Le dépôt des classes et l’import utilisent une même normalisation. Les anciennes clés sont conservées ; les écritures vérifient les noms actifs existants et l’import refuse une correspondance ambiguë sans modifier les classes concernées. Les contraintes temporelles imposent une forme ISO-8601 UTC et sa parseabilité SQLite ; la validation stricte des dates calendaires reste à la charge de la couche applicative.
 
 La version initiale est `1`. Toute évolution ultérieure doit incrémenter `schemaVersion`, ajouter une migration explicite, maintenir les déclencheurs et mettre à jour le snapshot Drift correspondant.
 

@@ -98,6 +98,58 @@ void main() {
     expect((await db.select(db.students).get()).length, 5);
   });
 
+  test(
+    'detects existing and file homonyms regardless of Unicode case',
+    () async {
+      await student('Martin', 'Alex');
+      final bytes = utf8.encode(
+        'nom;prenom\nMARTIN;aLEX\nStraße;LÉA\nSTRASSE;Léa',
+      );
+      final preview = await importer.preview(classId, bytes);
+      expect(preview.rows.map((row) => row.status), [
+        ImportRowStatus.potentialDuplicate,
+        ImportRowStatus.valid,
+        ImportRowStatus.potentialDuplicate,
+      ]);
+    },
+  );
+
+  test('matches legacy class keys and refuses ambiguous class names', () async {
+    await db
+        .into(db.classes)
+        .insert(
+          ClassesCompanion.insert(
+            name: 'Straße',
+            nameKey: 'straße',
+            createdAtUtc: time,
+          ),
+        );
+    final bytes = utf8.encode('nom;prenom;classe\nMARTIN;Alex;STRASSE');
+    const mapping = CsvColumnMapping(lastName: 0, firstName: 1, className: 2);
+    final preview = await importer.preview(null, bytes, mapping: mapping);
+    expect(preview.rows.single.targetClassId, isA<int>());
+    expect(preview.rows.single.targetClassName, 'STRASSE');
+    await db
+        .into(db.classes)
+        .insert(
+          ClassesCompanion.insert(
+            name: 'STRASSE',
+            nameKey: 'strasse',
+            createdAtUtc: time,
+          ),
+        );
+    await expectLater(
+      importer.preview(null, bytes, mapping: mapping),
+      failure(ImportFailure.ambiguousClass),
+    );
+    await expectLater(
+      importer.import(preview: preview, bytes: bytes, selectedLines: {2}),
+      failure(ImportFailure.ambiguousClass),
+    );
+    expect(await db.select(db.students).get(), isEmpty);
+    expect((await db.select(db.classes).get()).length, 3);
+  });
+
   test('refuses open session and archived class at preview and rechecks on confirmation', () async {
     final bytes = utf8.encode('nom;prenom\nMartin;Alex');
     final preview = await importer.preview(classId, bytes);
