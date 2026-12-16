@@ -5,6 +5,7 @@ enum ImportFailure {
   invalidMapping,
   ambiguousDelimiter,
   classUnavailable,
+  ambiguousClass,
   openSession,
   stalePreview,
   noSelection,

@@ -15,6 +15,25 @@ const attendanceUpdateTrigger = '''
   END
   ''';
 
+const attendanceAssignmentTriggers = <String>[
+  '''
+  CREATE TRIGGER attendances_prevent_reassignment
+  BEFORE UPDATE OF session_id, student_id ON Attendances
+  WHEN NEW.session_id <> OLD.session_id OR NEW.student_id <> OLD.student_id
+  BEGIN
+    SELECT RAISE(ABORT, 'attendance_assignment_is_immutable');
+  END
+  ''',
+  '''
+  CREATE TRIGGER attendance_sessions_prevent_class_change
+  BEFORE UPDATE OF class_id ON AttendanceSessions
+  WHEN NEW.class_id <> OLD.class_id
+  BEGIN
+    SELECT RAISE(ABORT, 'session_class_is_immutable');
+  END
+  ''',
+];
+
 const databaseTriggers = <String>[
   '''
   CREATE TRIGGER classes_prevent_archive_with_open_session
@@ -135,6 +154,7 @@ const databaseTriggers = <String>[
   END
   ''',
   attendanceUpdateTrigger,
+  ...attendanceAssignmentTriggers,
   '''
   CREATE TRIGGER attendances_prevent_delete_from_closed_session
   BEFORE DELETE ON Attendances

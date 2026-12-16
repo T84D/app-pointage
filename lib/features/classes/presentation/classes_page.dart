@@ -23,9 +23,8 @@ class ClassesPage extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'Gestion des classes',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 FilledButton.icon(
@@ -68,18 +67,14 @@ class ClassesPage extends ConsumerWidget {
     );
     if (editedClass == null || !context.mounted) return;
 
-    await _runClassAction(
-      context,
-      () async {
-        final repository = ref.read(classRepositoryProvider);
-        if (classroom == null) {
-          await repository.createClass(editedClass);
-        } else {
-          await repository.updateClass(editedClass);
-        }
-      },
-      classroom == null ? 'Classe créée.' : 'Classe modifiée.',
-    );
+    await _runClassAction(context, () async {
+      final repository = ref.read(classRepositoryProvider);
+      if (classroom == null) {
+        await repository.createClass(editedClass);
+      } else {
+        await repository.updateClass(editedClass);
+      }
+    }, classroom == null ? 'Classe créée.' : 'Classe modifiée.');
   }
 }
 
@@ -90,7 +85,9 @@ class _ClassesList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(classesProvider(archived)).when(
+    return ref
+        .watch(classesProvider(archived))
+        .when(
           data: (classrooms) {
             if (classrooms.isEmpty) {
               return Center(
@@ -107,10 +104,8 @@ class _ClassesList extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 16),
               itemCount: classrooms.length,
               separatorBuilder: (context, index) => const SizedBox(height: 8),
-              itemBuilder: (context, index) => _ClassTile(
-                classroom: classrooms[index],
-                archived: archived,
-              ),
+              itemBuilder: (context, index) =>
+                  _ClassTile(classroom: classrooms[index], archived: archived),
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -133,10 +128,7 @@ class _ClassesList extends ConsumerWidget {
 }
 
 class _ClassTile extends ConsumerWidget {
-  const _ClassTile({
-    required this.classroom,
-    required this.archived,
-  });
+  const _ClassTile({required this.classroom, required this.archived});
 
   final Classroom classroom;
   final bool archived;
@@ -145,10 +137,7 @@ class _ClassTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Card(
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
           child: Icon(
@@ -157,8 +146,9 @@ class _ClassTile extends ConsumerWidget {
           ),
         ),
         title: Text(classroom.name),
-        subtitle:
-            classroom.description == null ? null : Text(classroom.description!),
+        subtitle: classroom.description == null
+            ? null
+            : Text(classroom.description!),
         trailing: PopupMenuButton<_ClassAction>(
           tooltip: 'Actions pour ${classroom.name}',
           onSelected: (action) => _handleAction(context, ref, action),
@@ -200,8 +190,7 @@ class _ClassTile extends ConsumerWidget {
         await _confirmAndRun(
           context,
           title: 'Archiver la classe ?',
-          message:
-              'La classe restera consultable dans les archives. Elle ne pourra pas être archivée tant qu’une session est ouverte.',
+          message: 'La classe restera consultable dans les archives. Elle ne pourra pas être archivée tant qu’une session est ouverte.',
           confirmLabel: 'Archiver',
           successMessage: 'Classe archivée.',
           action: () =>
@@ -212,8 +201,7 @@ class _ClassTile extends ConsumerWidget {
         await _confirmAndRun(
           context,
           title: 'Restaurer la classe ?',
-          message:
-              'La classe redeviendra active. Son nom doit être unique parmi les classes actives.',
+          message: 'La classe redeviendra active. Son nom doit être unique parmi les classes actives.',
           confirmLabel: 'Restaurer',
           successMessage: 'Classe restaurée.',
           action: () =>
@@ -224,8 +212,7 @@ class _ClassTile extends ConsumerWidget {
         await _confirmAndRun(
           context,
           title: 'Supprimer la classe ?',
-          message:
-              'Cette suppression est définitive. Elle est impossible si la classe contient des élèves ou possède des sessions de pointage.',
+          message: 'Cette suppression est définitive. Elle est impossible si la classe contient des élèves ou possède des sessions de pointage.',
           confirmLabel: 'Supprimer',
           successMessage: 'Classe supprimée.',
           action: () =>
@@ -299,6 +286,17 @@ Future<void> _runClassAction(
     if (context.mounted) {
       _showMessage(context, _classFailureMessage(error.failure));
     }
+  } catch (error, stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'gestion des classes',
+      ),
+    );
+    if (context.mounted) {
+      _showMessage(context, 'Une erreur est survenue. Veuillez réessayer.');
+    }
   }
 }
 
@@ -321,8 +319,7 @@ String _classFailureMessage(ClassRepositoryFailure failure) {
       'Terminez ou annulez la session ouverte avant d’archiver cette classe.',
     ClassRepositoryFailure.classHasStudents =>
       'Supprimez ou transférez d’abord les élèves de cette classe.',
-    ClassRepositoryFailure.classHasSessions =>
-      'Cette classe ne peut pas être supprimée car elle possède des sessions de pointage.',
+    ClassRepositoryFailure.classHasSessions => 'Cette classe ne peut pas être supprimée car elle possède des sessions de pointage.',
     ClassRepositoryFailure.classHasReferences =>
       'Cette classe est encore utilisée par des élèves ou des sessions.',
   };

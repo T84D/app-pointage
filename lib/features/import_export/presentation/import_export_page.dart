@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/name_normalization.dart';
 import '../../../domain/entities/classroom.dart';
 import '../../../domain/repositories/student_repository_exception.dart';
 import '../../classes/application/class_providers.dart';
@@ -207,7 +208,7 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
             row.targetClassName != null &&
             (!missing || row.targetClassId == null),
       )
-      .map((row) => row.targetClassName!.toLowerCase())
+      .map((row) => normalizedNameKey(row.targetClassName!))
       .toSet();
 
   Widget _previewStep() {
@@ -259,8 +260,10 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                           if (id != null) {
                             for (final other in preview.rows) {
                               if (other.student.externalId == id &&
-                                  other.targetClassName?.toLowerCase() ==
-                                      row.targetClassName?.toLowerCase()) {
+                                 other.targetClassName != null &&
+                                 row.targetClassName != null &&
+                                  normalizedNameKey(other.targetClassName!) ==
+                                      normalizedNameKey(row.targetClassName!)) {
                                 _selected.remove(other.student.line);
                               }
                             }
@@ -304,7 +307,7 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
     final newClasses = <String, String>{};
     for (final row in rows.where((row) => row.targetClassId == null)) {
       final name = row.targetClassName!;
-      newClasses.putIfAbsent(name.toLowerCase(), () => name);
+      newClasses.putIfAbsent(normalizedNameKey(name), () => name);
     }
     return SingleChildScrollView(
       child: Column(
@@ -445,6 +448,7 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
           'La correspondance des colonnes est invalide.',
         ImportFailure.classUnavailable =>
           'La classe sélectionnée n’existe plus ou est archivée.',
+        ImportFailure.ambiguousClass => 'Plusieurs classes actives portent des noms équivalents. Renommez-les avant l’import.',
         ImportFailure.openSession =>
           'Terminez ou annulez la session ouverte avant d’importer.',
         ImportFailure.stalePreview => 'Les données ont changé. Revenez à la prévisualisation pour vérifier les doublons.',

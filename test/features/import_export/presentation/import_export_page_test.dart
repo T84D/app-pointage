@@ -120,6 +120,24 @@ void main() {
     expect(imported.lastName, 'C');
   });
 
+  testWidgets('groups Unicode class names and ignores rejected rows when selecting IDs', (tester) async {
+    await start(tester, utf8.encode(
+      'nom;prenom;classe;identifiant\n'
+      'A;B;Straße;42\nC;D;STRASSE;42\n;Sam;;42',
+    ));
+    await choose(tester);
+    await preview(tester);
+    expect(find.textContaining('Classes détectées : 1'), findsOneWidget);
+    expect(find.textContaining('Classes à créer : 1'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('import-row-3')));
+    await tester.tap(find.byKey(const ValueKey('import-row-3')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Continuer avec 1 élève(s)'), findsOneWidget);
+    await confirm(tester);
+    expect((await db.select(db.classes).get()).length, 2);
+  });
+
   testWidgets('detects school columns and confirms new classes explicitly', (
     tester,
   ) async {

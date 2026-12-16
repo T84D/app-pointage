@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
+import '../../../core/name_normalization.dart';
 import '../../../data/database/app_database.dart' hide Student;
 import '../../../data/database/app_database.dart' as db show Student;
 import '../../../data/repositories/drift_class_repository.dart';
@@ -37,7 +37,7 @@ class StudentCsvImport {
     return _db.transaction(() => _preview(classId, rows, mapping!));
   }
 
-  String _classKey(String name) => unorm.nfc(name.toLowerCase());
+  String _classKey(String name) => normalizedNameKey(name);
 
   Future<ImportPreview> _preview(
     int? classId,
@@ -47,7 +47,18 @@ class StudentCsvImport {
     final classes = await (_db.select(
       _db.classes,
     )..where((c) => c.archivedAtUtc.isNull())).get();
-    final byKey = {for (final c in classes) c.nameKey: c};
+    final byKey = <String, List<ClassesData>>{};
+    for (final classroom in classes) {
+      (byKey[_classKey(classroom.name)] ??= []).add(classroom);
+    }
+    ClassesData? targetFor(String name) {
+      final matches = byKey[_classKey(name)] ?? [];
+      if (matches.length > 1) {
+        throw const ImportException(ImportFailure.ambiguousClass);
+      }
+      return matches.isEmpty ? null : matches.single;
+    }
+
     final byId = {for (final c in classes) c.id: c};
     if (mapping.className == null && !byId.containsKey(classId)) {
       throw const ImportException(ImportFailure.classUnavailable);
@@ -56,7 +67,7 @@ class StudentCsvImport {
     for (final row in rows.where((row) => row.errors.isEmpty)) {
       final target = mapping.className == null
           ? byId[classId]
-          : byKey[_classKey(row.className!)];
+          : targetFor(row.className!);
       if (target != null) targetIds.add(target.id);
     }
     if (mapping.className == null) targetIds.add(classId!);
@@ -81,7 +92,13 @@ class StudentCsvImport {
         .toSet();
     final names = existing
         .where((s) => s.archivedAtUtc == null)
-        .map((s) => (s.classId, s.lastName, s.firstName))
+        .map(
+          (s) => (
+            s.classId,
+            normalizedNameKey(s.lastName),
+            normalizedNameKey(s.firstName),
+          ),
+        )
         .toSet();
     final fileIds = <(String, String)>{};
     final fileNames = <(String, String, String)>{};
@@ -109,7 +126,7 @@ class StudentCsvImport {
         final target = mapping.className == null
             ? byId[classId]
             : validClassName
-            ? byKey[_classKey(className)]
+            ? targetFor(className)
             : null;
         results.add(
           ImportPreviewRow(
@@ -128,12 +145,16 @@ class StudentCsvImport {
       }
       final target = mapping.className == null
           ? byId[classId]
-          : byKey[key(row)];
+          : targetFor(row.className!);
       final targetName = mapping.className == null
           ? target!.name
           : row.className;
       final idKey = row.externalId == null ? null : (key(row), row.externalId!);
-      final nameKey = (key(row), row.lastName, row.firstName);
+      final nameKey = (
+        key(row),
+        normalizedNameKey(row.lastName),
+        normalizedNameKey(row.firstName),
+      );
       ImportRowStatus status;
       String? message;
       if (row.externalId != null &&
@@ -146,7 +167,11 @@ class StudentCsvImport {
         message = 'Identifiant répété dans le fichier : une seule ligne peut être retenue.';
       } else if (row.externalId == null &&
           ((target != null &&
-                  names.contains((target.id, row.lastName, row.firstName))) ||
+                  names.contains((
+                    target.id,
+                    normalizedNameKey(row.lastName),
+                    normalizedNameKey(row.firstName),
+                  ))) ||
               fileNames.contains(nameKey))) {
         status = ImportRowStatus.potentialDuplicate;
         message = 'Nom et prénom déjà présents : confirmer s’il s’agit d’un autre élève.';
