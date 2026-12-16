@@ -6,7 +6,7 @@ Application de bureau Flutter pour gérer les présences d’élèves, conçue p
 
 ## Prérequis et lancement
 
-- Flutter stable avec la cible Windows activée
+- Flutter stable 3.47 ou ultérieur (Dart 3.13 ou ultérieur) avec la cible Windows activée
 - Visual Studio avec la charge de travail **Desktop development with C++**
 
 ```powershell
@@ -52,6 +52,7 @@ Les widgets ne dépendent pas directement de SQLite. Les cas d’usage utilisent
 | --- | --- |
 | `drift`, `drift_flutter`, `sqlite3_flutter_libs` | SQLite local, requêtes typées et moteur natif |
 | `flutter_riverpod` | État et injection de dépendances |
+| `material_ui` | Composants Material officiels |
 | `path_provider` | Répertoire local de la base |
 | `csv` | Lecture et écriture CSV |
 | `file_picker` | Sélection des fichiers d’import/export |

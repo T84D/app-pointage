@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,7 +6,7 @@ import 'package:app_pointage/data/database/app_database_provider.dart';
 import 'package:app_pointage/features/import_export/application/csv_import_providers.dart';
 import 'package:app_pointage/features/import_export/presentation/import_export_page.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
