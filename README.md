@@ -68,6 +68,8 @@ dart run build_runner build --delete-conflicting-outputs
 
 Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les tables `Classes`, `Students`, `AttendanceSessions` et `Attendances` conservent les noms demandés. Les dates de session utilisent `YYYY-MM-DD`; les instants sont enregistrés en UTC et affichés en heure locale. Une session initialise une ligne de présence par élève de la classe; l’heure reste `NULL` avant le pointage. La suppression en cascade est limitée aux présences d’une session supprimée, tandis que les élèves et classes référencés par l’historique sont protégés.
 
+La migration du schéma 1 vers 2 renforce le déclencheur protégeant les sessions clôturées, sans modifier les tables ni leurs données.
+
 ## Import et export
 
 Depuis « CSV », choisissez un fichier UTF-8 (avec ou sans BOM). L'assistant détecte le séparateur virgule ou point-virgule et les colonnes reconnues, notamment `NOM Prenom` et `CLASSE M`. Il conserve la compatibilité avec `nom;prenom` et `nom;prenom;identifiant`, sans tenir compte de la casse ni des accents des en-têtes. Vérifiez les correspondances à l'étape 2 ; elles peuvent être corrigées si nécessaire. Les colonnes inutiles, notamment les adresses et téléphones, ne sont pas importées. Si les deux séparateurs apparaissent sans guillemets dans l'en-tête, corrigez le fichier pour lever l'ambiguïté.

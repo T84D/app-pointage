@@ -12,7 +12,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'app_pointage'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -23,9 +23,15 @@ class AppDatabase extends _$AppDatabase {
           }
         },
         onUpgrade: (migrator, from, to) async {
-          throw StateError(
-            'No database migration is defined from schema $from to $to.',
+          if (from != 1 || to != 2) {
+            throw StateError(
+              'No database migration is defined from schema $from to $to.',
+            );
+          }
+          await customStatement(
+            'DROP TRIGGER attendances_require_open_session_for_update',
           );
+          await customStatement(attendanceUpdateTrigger);
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');

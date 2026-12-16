@@ -180,7 +180,6 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
       builder: (_) => StudentFormDialog(classId: classId, student: student),
     );
     if (saved == true && mounted) {
-      ref.invalidate(studentsProvider);
       _message(student == null ? 'Élève ajouté.' : 'Élève modifié.');
     }
   }
@@ -265,11 +264,12 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
   }
 
   Future<void> _run(Future<void> Function() action, String success) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
       await action();
+      container.invalidate(studentsProvider);
       if (!mounted) return;
-      ref.invalidate(studentsProvider);
       _message(success);
     } catch (error, stack) {
       final message = studentErrorMessage(error, stack);

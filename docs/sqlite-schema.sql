@@ -284,6 +284,11 @@ WHEN NOT EXISTS (
   FROM AttendanceSessions
   WHERE id = OLD.session_id AND status = 'open'
 )
+OR NOT EXISTS (
+  SELECT 1
+  FROM AttendanceSessions
+  WHERE id = NEW.session_id AND status = 'open'
+)
 BEGIN
   SELECT RAISE(ABORT, 'closed_session_is_immutable');
 END;

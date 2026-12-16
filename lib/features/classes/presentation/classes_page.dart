@@ -70,7 +70,6 @@ class ClassesPage extends ConsumerWidget {
 
     await _runClassAction(
       context,
-      ref,
       () async {
         final repository = ref.read(classRepositoryProvider);
         if (classroom == null) {
@@ -200,7 +199,6 @@ class _ClassTile extends ConsumerWidget {
       case _ClassAction.archive:
         await _confirmAndRun(
           context,
-          ref,
           title: 'Archiver la classe ?',
           message:
               'La classe restera consultable dans les archives. Elle ne pourra pas être archivée tant qu’une session est ouverte.',
@@ -213,7 +211,6 @@ class _ClassTile extends ConsumerWidget {
       case _ClassAction.restore:
         await _confirmAndRun(
           context,
-          ref,
           title: 'Restaurer la classe ?',
           message:
               'La classe redeviendra active. Son nom doit être unique parmi les classes actives.',
@@ -226,7 +223,6 @@ class _ClassTile extends ConsumerWidget {
       case _ClassAction.delete:
         await _confirmAndRun(
           context,
-          ref,
           title: 'Supprimer la classe ?',
           message:
               'Cette suppression est définitive. Elle est impossible si la classe contient des élèves ou possède des sessions de pointage.',
@@ -248,15 +244,13 @@ class _ClassTile extends ConsumerWidget {
 
     await _runClassAction(
       context,
-      ref,
       () => ref.read(classRepositoryProvider).updateClass(editedClass),
       'Classe modifiée.',
     );
   }
 
   Future<void> _confirmAndRun(
-    BuildContext context,
-    WidgetRef ref, {
+    BuildContext context, {
     required String title,
     required String message,
     required String confirmLabel,
@@ -283,7 +277,7 @@ class _ClassTile extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
 
-    await _runClassAction(context, ref, action, successMessage);
+    await _runClassAction(context, action, successMessage);
   }
 }
 
@@ -291,13 +285,13 @@ enum _ClassAction { edit, archive, restore, delete }
 
 Future<void> _runClassAction(
   BuildContext context,
-  WidgetRef ref,
   Future<void> Function() action,
   String successMessage,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   try {
     await action();
-    ref
+    container
       ..invalidate(classesProvider(false))
       ..invalidate(classesProvider(true));
     if (context.mounted) _showMessage(context, successMessage);

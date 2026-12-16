@@ -1,3 +1,20 @@
+const attendanceUpdateTrigger = '''
+  CREATE TRIGGER attendances_require_open_session_for_update
+  BEFORE UPDATE ON Attendances
+  WHEN NOT EXISTS (
+    SELECT 1
+    FROM AttendanceSessions
+    WHERE id = OLD.session_id AND status = 'open'
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM AttendanceSessions
+    WHERE id = NEW.session_id AND status = 'open'
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'closed_session_is_immutable');
+  END
+  ''';
+
 const databaseTriggers = <String>[
   '''
   CREATE TRIGGER classes_prevent_archive_with_open_session
@@ -117,18 +134,7 @@ const databaseTriggers = <String>[
     SELECT RAISE(ABORT, 'closed_session_cannot_be_deleted');
   END
   ''',
-  '''
-  CREATE TRIGGER attendances_require_open_session_for_update
-  BEFORE UPDATE ON Attendances
-  WHEN NOT EXISTS (
-    SELECT 1
-    FROM AttendanceSessions
-    WHERE id = OLD.session_id AND status = 'open'
-  )
-  BEGIN
-    SELECT RAISE(ABORT, 'closed_session_is_immutable');
-  END
-  ''',
+  attendanceUpdateTrigger,
   '''
   CREATE TRIGGER attendances_prevent_delete_from_closed_session
   BEFORE DELETE ON Attendances

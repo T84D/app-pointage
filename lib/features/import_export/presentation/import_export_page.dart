@@ -401,6 +401,7 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
   }
 
   Future<void> _confirm() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _message = null;
@@ -413,9 +414,9 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
             bytes: _file!.bytes,
             selectedLines: Set.of(_selected),
           );
+      container.invalidate(studentsProvider);
+      container.invalidate(classesProvider);
       if (!mounted) return;
-      ref.invalidate(studentsProvider);
-      ref.invalidate(classesProvider);
       setState(() {
         _step = 1;
         _preview = null;
