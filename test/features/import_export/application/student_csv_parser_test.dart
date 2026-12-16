@@ -34,8 +34,7 @@ void main() {
 
   test('accepts semicolon delimiter and empty optional values', () {
     final rows = parser.parse(utf8.encode(
-      csvHeader.replaceAll(',', ';') +
-          '\nMartin;Lou;;;;;;;;6e B',
+      '${csvHeader.replaceAll(',', ';')}\nMartin;Lou;;;;;;;;6e B',
     ));
     expect(rows.single.lastName, 'Martin');
     expect(rows.single.dateOfBirth, isNull);

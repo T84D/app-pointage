@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:app_pointage/data/database/app_database.dart';
 import 'package:app_pointage/data/database/app_database_provider.dart';

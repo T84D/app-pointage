@@ -167,14 +167,14 @@ class DriftStudentRepository implements StudentRepository {
         status = excluded.status
       ''',
       [
-        Variable.withInt(studentId),
-        Variable.withString(fields.dateOfBirth),
-        Variable.withString(fields.address),
-        Variable.withString(fields.postalCode),
-        Variable.withString(fields.city),
-        Variable.withString(fields.phone),
-        Variable.withString(fields.email),
-        Variable.withString(fields.status),
+        studentId,
+        fields.dateOfBirth,
+        fields.address,
+        fields.postalCode,
+        fields.city,
+        fields.phone,
+        fields.email,
+        fields.status,
       ],
     );
   }

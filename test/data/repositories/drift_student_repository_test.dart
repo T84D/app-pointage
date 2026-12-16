@@ -2,7 +2,7 @@ import 'package:app_pointage/data/database/app_database.dart' hide Student;
 import 'package:app_pointage/data/repositories/drift_student_repository.dart';
 import 'package:app_pointage/domain/entities/student.dart';
 import 'package:app_pointage/domain/repositories/student_repository_exception.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 

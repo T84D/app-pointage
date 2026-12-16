@@ -13,13 +13,13 @@ class StudentCsvImport {
     this._db,
     this._students,
     this._parser, {
-    DateTime Function()? clock,
-  }) : _clock = clock;
+    this.clock,
+  });
 
   final AppDatabase _db;
   final StudentRepository _students;
   final StudentCsvParser _parser;
-  final DateTime Function()? _clock;
+  final DateTime Function()? clock;
 
   Future<ImportPreview> preview(List<int> bytes, ImportMode mode) async {
     final rows = _parser.parse(bytes);
@@ -129,7 +129,7 @@ class StudentCsvImport {
           .where((row) => row.status == ImportRowStatus.rejected)
           .toList();
       if (invalid.isNotEmpty) {
-        throw ImportException(
+        throw const ImportException(
           ImportFailure.invalidRows,
           message: 'Corrigez les lignes invalides avant de lancer l’import.',
         );
@@ -203,13 +203,11 @@ class StudentCsvImport {
     final normalizedName = unorm.nfc(
       className.trim().replaceAll(RegExp(r'\s+'), ' '),
     );
-    var existingClass = existing;
-    if (existingClass == null) {
-      existingClass = await (_db.select(_db.classes)
+    final existingClass = existing ??
+        await (_db.select(_db.classes)
             ..where((row) => row.nameKey.equals(_classKey(className)))
             ..limit(1))
           .getSingleOrNull();
-    }
     if (existingClass != null) {
       await (_db.update(_db.classes)
             ..where((row) => row.id.equals(existingClass.id)))
@@ -220,7 +218,7 @@ class StudentCsvImport {
       ));
       return existingClass.id;
     }
-    final now = (_clock ?? DateTime.now)().toUtc().toIso8601String();
+    final now = (clock ?? DateTime.now)().toUtc().toIso8601String();
     final timestamp = '${now.substring(0, 23)}Z';
     final id = await _db.into(_db.classes).insert(ClassesCompanion.insert(
           name: normalizedName,

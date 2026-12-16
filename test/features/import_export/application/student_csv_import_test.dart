@@ -5,7 +5,7 @@ import 'package:app_pointage/data/repositories/drift_student_repository.dart';
 import 'package:app_pointage/features/import_export/application/csv_import_models.dart';
 import 'package:app_pointage/features/import_export/application/student_csv_import.dart';
 import 'package:app_pointage/features/import_export/application/student_csv_parser.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,6 +33,17 @@ void main() {
   late StudentCsvImport importer;
   late int classId;
 
+  Matcher failure(ImportFailure failure) => throwsA(isA<ImportException>()
+      .having((error) => error.failure, 'failure', failure));
+
+  Future<int> createClass(String name) => db.into(db.classes).insert(
+        ClassesCompanion.insert(
+          name: name,
+          nameKey: name.toLowerCase(),
+          createdAtUtc: time,
+        ),
+      );
+
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     importer = StudentCsvImport(
@@ -45,17 +56,6 @@ void main() {
   });
 
   tearDown(() => db.close());
-
-  Matcher failure(ImportFailure failure) => throwsA(isA<ImportException>()
-      .having((error) => error.failure, 'failure', failure));
-
-  Future<int> createClass(String name) => db.into(db.classes).insert(
-        ClassesCompanion.insert(
-          name: name,
-          nameKey: name.toLowerCase(),
-          createdAtUtc: time,
-        ),
-      );
 
   Future<int> createStudent(int inClass, String last, String first) =>
       db.into(db.students).insert(StudentsCompanion.insert(
@@ -81,12 +81,12 @@ void main() {
           lastNameSnapshot: 'Ancien',
           firstNameSnapshot: 'Élève',
           status: 'present',
-          markedAtUtc: Value(time),
+          markedAtUtc: const Value(time),
         ));
     await (db.update(db.attendanceSessions)
           ..where((row) => row.id.equals(sessionId)))
-        .write(AttendanceSessionsCompanion(
-      status: const Value('closed'),
+        .write(const AttendanceSessionsCompanion(
+      status: Value('closed'),
       closedAtUtc: Value(time),
     ));
   }
