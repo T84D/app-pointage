@@ -19,9 +19,22 @@ abstract interface class AttendanceRepository {
   Future<void> markSessionPresent({
     required int sessionId,
     required DateTime checkedAtUtc,
+    bool replaceExisting = false,
   });
 
   Future<List<AttendanceRecord>> getSessionAttendances(int sessionId);
+
+  Future<AttendanceSession?> getOpenSession(int classId);
+
+  Future<void> closeSession({
+    required int sessionId,
+    required DateTime closedAtUtc,
+  });
+
+  Future<void> cancelSession(int sessionId);
+
+  Future<List<({AttendanceSession session, List<AttendanceRecord> records})>>
+  getAttendanceExport();
 
   Future<List<AttendanceSession>> getSessionHistory({
     int? classId,

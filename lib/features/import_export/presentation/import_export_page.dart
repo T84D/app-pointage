@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/name_normalization.dart';
 import '../../../domain/entities/classroom.dart';
 import '../../../domain/repositories/student_repository_exception.dart';
+import '../../attendance/application/attendance_providers.dart';
 import '../../classes/application/class_providers.dart';
 import '../../students/application/student_providers.dart';
 import '../../students/presentation/student_messages.dart';
@@ -88,9 +89,6 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                 },
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Export des présences : disponible dans une prochaine étape.',
-              ),
             ],
           );
         },
@@ -108,8 +106,47 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
         icon: const Icon(Icons.upload_file),
         label: const Text('Choisir un fichier CSV'),
       ),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _exportAttendances,
+        icon: const Icon(Icons.download),
+        label: const Text('Exporter toutes les présences'),
+      ),
     ],
   );
+
+  Future<void> _exportAttendances() async {
+    final repository = ref.read(attendanceRepositoryProvider);
+    final save = ref.read(saveAttendanceCsvProvider);
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final sessions = await repository.getAttendanceExport();
+      if (sessions.isEmpty) {
+        if (mounted) setState(() => _message = 'Aucune présence à exporter.');
+        return;
+      }
+      final saved = await save(attendanceCsvForSessions(sessions));
+      if (saved && mounted) {
+        setState(() => _message = 'Export des présences enregistré.');
+      }
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'export des présences',
+        ),
+      );
+      if (mounted) {
+        setState(() => _message = 'Impossible d’exporter les présences.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Widget _mappingStep(List<Classroom> items, Classroom? selectedClass) {
     final mapping = _mapping!;
@@ -260,8 +297,8 @@ class _ImportExportPageState extends ConsumerState<ImportExportPage> {
                           if (id != null) {
                             for (final other in preview.rows) {
                               if (other.student.externalId == id &&
-                                 other.targetClassName != null &&
-                                 row.targetClassName != null &&
+                                  other.targetClassName != null &&
+                                  row.targetClassName != null &&
                                   normalizedNameKey(other.targetClassName!) ==
                                       normalizedNameKey(row.targetClassName!)) {
                                 _selected.remove(other.student.line);

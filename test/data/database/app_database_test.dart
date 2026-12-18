@@ -364,7 +364,9 @@ void main() {
       )..where((row) => row.id.equals(attendanceId))).write(
         AttendancesCompanion(
           status: Value(status.databaseValue),
-          markedAtUtc: const Value(_timestamp),
+          markedAtUtc: Value(
+            status == AttendanceStatus.unmarked ? null : _timestamp,
+          ),
         ),
       );
     }
