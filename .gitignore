@@ -1,5 +1,12 @@
-# Données locales de l'application
-/data/
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+
+# Données locales
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
@@ -10,8 +17,6 @@
 .env.*
 !.env.example
 
-# Dépendances et fichiers générés
-/vendor/
-/node_modules/
+# Logs et fichiers système
 *.log
 .DS_Store

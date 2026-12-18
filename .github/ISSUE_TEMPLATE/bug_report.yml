@@ -27,6 +27,6 @@ body:
     id: environment
     attributes:
       label: Environnement
-      description: Version de PHP, système d'exploitation et branche concernée.
+      description: Version de Flutter, version de Windows et branche concernée.
     validations:
       required: false

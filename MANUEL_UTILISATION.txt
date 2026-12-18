@@ -1,0 +1,96 @@
+APP POINTAGE
+MANUEL D’UTILISATION — VERSION 0.1.0 BETA
+
+1. INSTALLATION
+
+Téléchargez l’archive app-pointage-windows.zip, puis utilisez « Extraire tout ».
+Conservez tous les fichiers extraits dans le même dossier.
+Lancez app_pointage.exe. Le dossier data et les DLL doivent rester à côté de
+l’exécutable. Aucune installation classique ni connexion Internet n’est requise.
+
+2. DONNÉES LOCALES
+
+Les données sont enregistrées dans une base SQLite du répertoire utilisateur
+Windows. Elles ne quittent pas l’ordinateur. Ne modifiez pas manuellement cette
+base et sauvegardez-la séparément si les données sont importantes.
+
+L’application ne synchronise pas les données entre plusieurs ordinateurs.
+L’archive distribuée ne contient aucune base utilisateur ni donnée scolaire.
+
+3. ACCUEIL
+
+La navigation à gauche donne accès à Accueil, Classes, Élèves, Pointage,
+Historique et CSV.
+
+4. GESTION DES CLASSES
+
+Dans « Classes », vous pouvez créer, modifier, archiver ou restaurer une classe.
+La suppression est refusée lorsqu’elle mettrait en péril des élèves ou un
+historique de pointage. Le nom de la classe doit être unique parmi les classes
+actives.
+
+5. GESTION DES ÉLÈVES
+
+Dans « Élèves », sélectionnez une classe, puis recherchez, ajoutez ou modifiez
+les fiches. Une fiche peut être archivée, restaurée, supprimée lorsque les règles
+de conservation le permettent, ou transférée vers une autre classe active.
+L’historique d’une session déjà créée n’est pas modifié par ces actions.
+
+6. IMPORT CSV
+
+Dans « CSV », choisissez un fichier CSV encodé en UTF-8. L’assistant :
+
+- détecte la virgule ou le point-virgule comme séparateur ;
+- propose les colonnes nom, prénom, identifiant et classe ;
+- permet de corriger les correspondances ;
+- affiche les lignes invalides, doublons et homonymes ;
+- demande une confirmation avant l’écriture ;
+- crée les classes et élèves dans une seule transaction.
+
+Vérifiez attentivement la prévisualisation. Les lignes exclues ne sont pas
+importées. L’import est interdit si une session est ouverte pour une classe
+concernée.
+
+7. POINTAGE
+
+Dans « Pointage », sélectionnez une classe active puis lancez l’appel.
+Chaque session prend une copie figée de la liste et des noms des élèves.
+
+Statuts disponibles : Présent, Absent, Retard, Excusé et Non pointé.
+Un horodatage est enregistré lors de chaque pointage. L’action « Tous présents »
+demande une confirmation si elle doit remplacer des statuts déjà saisis.
+
+Vous pouvez fermer et rouvrir l’application pour reprendre une session ouverte.
+« Terminer l’appel » transforme les élèves encore non pointés en absents et
+verrouille définitivement la session. Une session ouverte peut être annulée
+après confirmation ; ses lignes de présence sont alors supprimées.
+
+8. HISTORIQUE
+
+Dans « Historique », développez une session terminée pour consulter ses élèves
+et leurs statuts. Les noms affichés sont ceux enregistrés au moment du pointage,
+même si une fiche a ensuite été modifiée ou transférée. L’historique est en
+lecture seule.
+
+9. EXPORT CSV
+
+Depuis une session de pointage, utilisez « Exporter CSV » pour exporter cette
+session. Dans « Historique », utilisez « Exporter cette session ». Dans « CSV »,
+« Exporter toutes les présences » produit un fichier couvrant les sessions
+enregistrées.
+
+Le fichier CSV contient la classe, la date, les heures UTC, les noms, les
+statuts et les horodatages. L’export ne modifie pas la base locale.
+
+10. LIMITES DE LA BÊTA
+
+Non disponibles dans cette version :
+
+- synchronisation cloud ou comptes utilisateurs ;
+- sauvegarde et restauration depuis l’interface ;
+- export PDF ;
+- pointage par QR Code, badge ou NFC.
+
+En cas de difficulté, fermez l’application avant de copier ou restaurer
+manuellement la base utilisateur. N’envoyez jamais cette base ni un CSV réel
+contenant des données scolaires lors d’un signalement.

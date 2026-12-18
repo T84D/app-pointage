@@ -1,179 +1,110 @@
-DURIEU Thomas et BERNARDINI Raphaël
+# Pointage scolaire
 
-MANUEL D’UTILISATION
-APPLICATION DE POINTAGE SCOLAIRE
-Version 1.0 | Windows
+Application de bureau Flutter pour gérer les présences d’élèves, conçue pour fonctionner hors ligne sur Windows. Les données restent dans une base SQLite locale; aucune connexion, aucun compte ni service distant ne sont nécessaires.
 
-1. PRÉSENTATION DE L’APPLICATION
+> **État du projet :** bêta Windows 0.1.0. Les fonctionnalités prévues pour cette version sont disponibles et les suites d’analyse, de tests et de build Windows sont exécutées dans GitHub Actions.
 
-App Pointage permet aux enseignants et aux personnels éducatifs de gérer les classes, les élèves et les présences, sans connexion Internet obligatoire.
+## Prérequis et lancement
 
-Les données sont enregistrées localement dans une base SQLite.
+- Flutter stable 3.47 ou ultérieur (Dart 3.13 ou ultérieur) avec la cible Windows activée
+- Visual Studio avec la charge de travail **Desktop development with C++**
 
-Fonctionnalités :
-- Gestion des classes et des élèves.
-- Importation de fichiers CSV.
-- Pointage des présences.
-- Consultation de l’historique.
-- Exportation des données au format CSV.
+```powershell
+flutter doctor
+flutter create --platforms=windows .
+flutter pub get
+flutter run -d windows
+```
 
-2. INSTALLATION ET LANCEMENT
+Le dossier `windows/` est généré par Flutter au premier lancement et par le workflow CI avant le build. Les données SQLite seront stockées dans le répertoire de données utilisateur Windows, pas dans le dossier du projet.
 
-1. Télécharger le fichier ZIP de l’application.
-2. Faire un clic droit sur le fichier et sélectionner « Extraire tout ».
-3. Ouvrir le dossier extrait.
-4. Double-cliquer sur app_pointage.exe.
+## Architecture
 
-Important : conserver tous les fichiers extraits dans le même dossier. L’application ne nécessite pas d’installation classique.
+```text
+lib/
+├── core/                 # erreurs, types et utilitaires partagés
+├── data/
+│   ├── database/         # SQLite, Drift et migrations
+│   ├── datasources/      # accès local aux données
+│   └── repositories/     # implémentations des contrats domain
+├── domain/
+│   ├── entities/         # modèles métier
+│   ├── repositories/     # contrats indépendants du stockage
+│   └── use_cases/        # règles et opérations métier
+├── presentation/
+│   ├── app/              # thème, navigation et accueil
+│   └── widgets/          # composants partagés
+├── features/
+│   ├── classes/
+│   ├── students/
+│   ├── attendance/
+│   ├── import_export/
+│   └── history/
+├── services/             # horloge, fichiers et utilitaires CSV
+└── main.dart
+```
 
-3. DÉCOUVERTE DE L’INTERFACE
+Les widgets ne dépendent pas directement de SQLite. Les cas d’usage utilisent les contrats définis dans `domain/`; `data/` en fournit les implémentations. Drift apporte des requêtes typées, migrations et transactions.
 
-Le menu de navigation est situé à gauche.
+## Dépendances
 
-ACCUEIL
-L’accueil présente les grandes étapes : créer une classe, ajouter ou importer des élèves, puis effectuer un pointage.
-Les indications de l’accueil sont informatives et ne constituent pas des boutons interactifs.
+| Paquet | Utilisation |
+| --- | --- |
+| `drift`, `drift_flutter`, `sqlite3_flutter_libs` | SQLite local, requêtes typées et moteur natif |
+| `flutter_riverpod` | État et injection de dépendances |
+| `material_ui` | Composants Material officiels |
+| `path_provider` | Répertoire local de la base |
+| `csv` | Lecture et écriture CSV |
+| `file_picker` | Sélection des fichiers d’import/export |
+| `build_runner`, `drift_dev` | Génération du code Drift |
 
-4. GESTION DES CLASSES
+Après création des tables Drift, générer les fichiers avec :
 
-Dans l’onglet « Classes », il est possible de :
-- Voir les classes actives et archivées.
-- Créer une classe avec un nom et, éventuellement, une description.
-- Modifier une classe.
-- Archiver une classe et la restaurer.
-- Supprimer une classe uniquement si les règles de sécurité des données le permettent.
+```powershell
+dart run build_runner build --delete-conflicting-outputs
+```
 
-Pour créer une classe :
-1. Ouvrir « Classes ».
-2. Cliquer sur le bouton d’ajout.
-3. Saisir le nom de la classe.
-4. Valider.
+## Modèle SQLite
 
-L’archivage masque une classe des choix actifs sans effacer ses anciens relevés. Une classe ayant des élèves ou des sessions de pointage conservées ne peut pas être supprimée définitivement.
+Le schéma complet et ses contraintes sont dans [`docs/sqlite-schema.sql`](docs/sqlite-schema.sql). Les tables `Classes`, `Students`, `AttendanceSessions` et `Attendances` conservent les noms demandés. Les dates de session utilisent `YYYY-MM-DD`; les instants sont enregistrés en UTC et affichés en heure locale. Une session initialise une ligne de présence par élève de la classe; l’heure reste `NULL` avant le pointage. La suppression en cascade est limitée aux présences d’une session supprimée, tandis que les élèves et classes référencés par l’historique sont protégés.
 
-5. GESTION DES ÉLÈVES
+La migration du schéma 1 vers 2 renforce le déclencheur protégeant les sessions clôturées, sans modifier les tables ni leurs données.
 
-Dans l’onglet « Élèves », il est possible de :
-- Consulter et rechercher les élèves.
-- Ajouter et modifier une fiche.
-- Attribuer ou transférer un élève à une classe.
-- Archiver, restaurer ou supprimer une fiche lorsque cela est autorisé.
+## Import et export
 
-Pour ajouter un élève :
-1. Ouvrir « Élèves ».
-2. Sélectionner une classe.
-3. Cliquer sur l’ajout.
-4. Saisir le nom et le prénom, ainsi qu’un identifiant si nécessaire.
-5. Enregistrer.
+Depuis « CSV », choisissez un fichier UTF-8 (avec ou sans BOM). L'assistant détecte le séparateur virgule ou point-virgule et les colonnes reconnues, notamment `NOM Prenom` et `CLASSE M`. Il conserve la compatibilité avec `nom;prenom` et `nom;prenom;identifiant`, sans tenir compte de la casse ni des accents des en-têtes. Vérifiez les correspondances à l'étape 2 ; elles peuvent être corrigées si nécessaire. Les colonnes inutiles, notamment les adresses et téléphones, ne sont pas importées. Si les deux séparateurs apparaissent sans guillemets dans l'en-tête, corrigez le fichier pour lever l'ambiguïté.
 
-Les relevés historiques demeurent inchangés après une modification de fiche ou un transfert.
+Pour une colonne de nom complet, les mots initiaux en majuscules constituent le nom, les suivants le prénom : `LE GALL Marie-Claire` donne `LE GALL` et `Marie-Claire`. Les noms sans séparation identifiable, notamment entièrement en majuscules, sont rejetés : utilisez alors des colonnes séparées. Si une colonne de classe est associée, les élèves sont répartis par classe active (sans distinction de casse et après normalisation des espaces) et les classes manquantes sont créées à la confirmation, uniquement pour les lignes retenues. Une classe archivée n'est pas réactivée. Sinon, l'import utilise la classe cible sélectionnée.
 
-6. IMPORTATION DES FICHIERS CSV
+Les champs contenant le séparateur, un guillemet ou une fin de ligne sont entourés de guillemets doubles, et chaque guillemet interne est doublé.
 
-La section « CSV » permet d’importer des listes d’élèves dans la base locale.
+La prévisualisation indique les nombres d'élèves, de classes, de classes à créer, de doublons et de lignes invalides, ainsi que les détails de chaque ligne. Un identifiant déjà utilisé dans la classe, même par un élève archivé, est exclu. Si un identifiant est répété dans une même classe du fichier, une seule des lignes peut être sélectionnée. Les homonymes sans identifiant sont exclus par défaut et peuvent être confirmés individuellement. L'étape finale liste les classes à créer pour les lignes retenues. Les classes et les élèves ne sont enregistrés qu’après confirmation, dans une transaction ; l’import est interdit si une session est ouverte pour une classe concernée.
 
-Étapes :
-1. Ouvrir l’onglet « CSV ».
-2. Cliquer sur « Choisir un fichier CSV ».
-3. Sélectionner un fichier.
-4. Vérifier les colonnes détectées et corriger les correspondances si nécessaire.
-5. Consulter la prévisualisation, les classes et les éventuels doublons.
-6. Confirmer l’importation.
+Dans « Pointage », sélectionnez une classe active puis démarrez ou reprenez son appel. Les modifications sont enregistrées immédiatement. « Tous présents » demande confirmation avant de remplacer un autre statut. À la clôture, les élèves non pointés deviennent absents et la session est verrouillée ; une session ouverte peut être annulée après confirmation.
 
-Formats pris en charge :
-- Fichiers séparés par des virgules ou des points-virgules.
-- Colonnes nom/prénom séparées ou nom complet.
-- Colonne de classe, lorsqu’elle est présente.
+Le bouton « Exporter CSV » enregistre localement la session affichée, ouverte ou juste clôturée. Depuis « CSV », « Exporter toutes les présences » permet aussi d’exporter les sessions passées, sans modifier l’historique. Ces fichiers contiennent la classe, la date, les noms, les statuts et les horodatages UTC.
 
-Exemple :
-nom;prenom;identifiant
-DUPONT;Léa;001
-MARTIN;Hugo;002
-BERNARD;Lucas;003
+## Contribution et branches
 
-Les doublons détectés ou potentiels sont signalés avant confirmation.
+- `main` : versions stables; fusion par PR uniquement.
+- `develop` : intégration des fonctionnalités terminées.
+- `feature/<issue>-<sujet>` : branches de fonctionnalité, ouvertes en PR vers `develop`.
+- `setup/<issue>-<sujet>` : infrastructure, CI et documentation.
+- PR obligatoire, revue croisée et contrôles CI réussis avant fusion.
 
-Limite : l’application ne fusionne pas automatiquement plusieurs fichiers CSV en une seule opération. Il faut importer les fichiers séparément.
+Les règles de protection GitHub doivent exiger une PR, au moins une approbation et le build Windows réussi. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-7. POINTAGE DES PRÉSENCES
+## Plan de la version bêta
 
-L’onglet « Pointage » permet d’effectuer l’appel.
+1. Socle Flutter Desktop, navigation et CI Windows.
+2. Schéma SQLite, migrations, dépôts et tests.
+3. Gestion des classes, élèves, recherche et filtres.
+4. Import CSV avec aperçu/validation et export des présences.
+5. Sessions de pointage, horodatage, action « tous présents » et historique.
+6. Packaging Windows portable et documentation utilisateur.
 
-Pour démarrer :
-1. Ouvrir « Pointage ».
-2. Sélectionner une classe.
-3. Démarrer une nouvelle session ou reprendre une session ouverte.
-4. Consulter la liste des élèves.
+Le workflow [`Release Windows`](.github/workflows/release-windows.yml) construit et joint automatiquement `app-pointage-windows.zip` lors de la publication d’une Release GitHub.
 
-Statuts disponibles :
-- Présent : l’élève est présent.
-- Absent : l’élève est absent.
-- Retard : l’élève est arrivé en retard.
-- Excusé : l’absence est excusée.
-- Non pointé : aucun statut n’a encore été attribué.
+## Interface V1
 
-Chaque changement est enregistré localement avec un horodatage.
-
-Le bouton « Tous présents » permet de marquer rapidement toute la classe comme présente. Les statuts individuels restent modifiables pendant la session.
-
-Pour terminer :
-1. Vérifier les statuts.
-2. Cliquer sur « Terminer l’appel ».
-3. Confirmer la clôture.
-
-Les élèves encore non pointés sont alors considérés comme absents. Une session clôturée ne peut plus être modifiée dans la V1.
-
-8. HISTORIQUE DES PRÉSENCES(encore en développement)
-
-L’onglet « Historique » permet de retrouver les sessions de pointage déjà enregistrées et de consulter les informations de présence par classe et par date.
-
-Les anciens relevés conservent les informations enregistrées au moment de l’appel.
-
-Attention : l’historique des présences n’est pas un journal de toutes les modifications apportées aux fichiers CSV.
-
-9. EXPORTATION CSV
-
-L’application permet d’exporter des relevés de présence au format CSV.
-
-1. Accéder à la fonctionnalité d’export.
-2. Choisir les données de présence à exporter.
-3. Sélectionner le dossier de destination.
-4. Enregistrer le fichier.
-
-Le fichier pourra être ouvert avec un tableur compatible. L’export ne modifie pas les données stockées dans SQLite.
-
-10. FONCTIONNEMENT HORS LIGNE ET SAUVEGARDE
-
-L’application fonctionne sans connexion Internet et conserve les informations dans une base locale SQLite.
-
-Précautions :
-- Garder les fichiers nécessaires à l’application ensemble.
-- Ne pas modifier manuellement la base SQLite.
-- Ne pas confondre export CSV et sauvegarde complète.
-- Prévoir une copie de sécurité des données importantes.
-
-La V1 ne synchronise pas automatiquement les données entre plusieurs ordinateurs. Une perte de l’ordinateur peut donc entraîner une perte des données locales.
-
-11. LIMITATIONS DE LA VERSION ACTUELLE
-
-Ne sont pas prévus dans la V1 :
-- Synchronisation cloud.
-- La fonctionnalité d’historique
-- Comptes utilisateurs multiples.
-- Fusion automatique de plusieurs CSV.
-- Sauvegarde et restauration complètes depuis l’interface.
-- Export PDF.
-- Pointage par QR Code ou badge NFC.
-
-12. EXEMPLE D’UTILISATION
-
-1. Créer la classe « BTS SIO1 ».
-2. Importer son fichier CSV d’élèves.
-3. Ouvrir « Pointage » et sélectionner « BTS SIO1 ».
-4. Choisir « Tous présents », puis corriger les absences et retards.
-5. Terminer l’appel et vérifier le relevé.
-6. Exporter les présences au format CSV.
-
-CONCLUSION
-
-App Pointage permet de préparer les listes d’élèves, d’effectuer l’appel et de conserver des relevés en local sans dépendre d’une connexion Internet.
+Navigation latérale « Accueil / Classes / Élèves / Pointage / Historique / CSV ». L’écran de pointage mettra la classe et la session en évidence, proposera une recherche immédiate, des statuts modifiables au clavier et l’action principale « Tous présents ». Un résumé des absences restantes précédera la clôture de session.
