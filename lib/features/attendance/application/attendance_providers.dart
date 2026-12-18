@@ -27,6 +27,11 @@ final attendanceRecordsProvider = FutureProvider.autoDispose
           .getSessionAttendances(sessionId);
     });
 
+final attendanceHistoryProvider =
+    FutureProvider.autoDispose<List<AttendanceSession>>((ref) {
+      return ref.watch(attendanceRepositoryProvider).getSessionHistory();
+    });
+
 String attendanceCsv(
   AttendanceSession session,
   List<AttendanceRecord> records,

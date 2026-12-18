@@ -139,7 +139,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('exports closed sessions later without an history screen', (
+  testWidgets('exports all closed sessions', (
     tester,
   ) async {
     final session = await repository.startSession(
