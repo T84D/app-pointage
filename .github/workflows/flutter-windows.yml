@@ -1,0 +1,47 @@
+name: Flutter Windows
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main, develop, 'feature/**', 'setup/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Analyse, tests et build Windows
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Installer les dépendances
+        run: flutter pub get
+
+      - name: Analyser le code
+        run: flutter analyze
+
+      - name: Exécuter les tests
+        run: flutter test
+
+      - name: Générer la cible Windows si nécessaire
+        run: flutter create --platforms=windows .
+
+      - name: Construire l’application Windows
+        run: flutter build windows --release
+
+      - name: Publier l’artefact Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: pointage-windows
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error

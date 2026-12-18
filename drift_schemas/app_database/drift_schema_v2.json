@@ -1,0 +1,595 @@
+{
+  "_meta": {
+    "description": "This file contains a serialized version of schema entities for drift.",
+    "version": "1.3.0"
+  },
+  "options": {
+    "store_date_time_values_as_text": false
+  },
+  "entities": [
+    {
+      "id": 0,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "Classes",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "name_key",
+            "getter_name": "nameKey",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(name_key)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "description",
+            "getter_name": "description",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (description IS NULL OR length(description) <= 500)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created_at_utc",
+            "getter_name": "createdAtUtc",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(created_at_utc) = 24 AND created_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(created_at_utc) IS NOT NULL)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "archived_at_utc",
+            "getter_name": "archivedAtUtc",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (archived_at_utc IS NULL OR (length(archived_at_utc) = 24 AND archived_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(archived_at_utc) IS NOT NULL))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 1,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "Students",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "class_id",
+            "getter_name": "classId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "external_id",
+            "getter_name": "externalId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (external_id IS NULL OR length(trim(external_id)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "last_name",
+            "getter_name": "lastName",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(last_name)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "first_name",
+            "getter_name": "firstName",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(first_name)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created_at_utc",
+            "getter_name": "createdAtUtc",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(created_at_utc) = 24 AND created_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(created_at_utc) IS NOT NULL)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "archived_at_utc",
+            "getter_name": "archivedAtUtc",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (archived_at_utc IS NULL OR (length(archived_at_utc) = 24 AND archived_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(archived_at_utc) IS NOT NULL))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "FOREIGN KEY (class_id) REFERENCES Classes (id) ON DELETE RESTRICT"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "AttendanceSessions",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "class_id",
+            "getter_name": "classId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "class_name_snapshot",
+            "getter_name": "classNameSnapshot",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(class_name_snapshot)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "session_date",
+            "getter_name": "sessionDate",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(session_date) = 10 AND session_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(session_date) IS NOT NULL)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "started_at_utc",
+            "getter_name": "startedAtUtc",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(started_at_utc) = 24 AND started_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(started_at_utc) IS NOT NULL)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "closed_at_utc",
+            "getter_name": "closedAtUtc",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (closed_at_utc IS NULL OR (length(closed_at_utc) = 24 AND closed_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(closed_at_utc) IS NOT NULL AND closed_at_utc >= started_at_utc))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "status",
+            "getter_name": "status",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (status IN ('open', 'closed') AND ((status = 'open' AND closed_at_utc IS NULL) OR (status = 'closed' AND closed_at_utc IS NOT NULL)))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "FOREIGN KEY (class_id) REFERENCES Classes (id) ON DELETE RESTRICT"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "references": [
+        2,
+        1
+      ],
+      "type": "table",
+      "data": {
+        "name": "Attendances",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "session_id",
+            "getter_name": "sessionId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "student_id",
+            "getter_name": "studentId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "student_external_id_snapshot",
+            "getter_name": "studentExternalIdSnapshot",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (student_external_id_snapshot IS NULL OR length(trim(student_external_id_snapshot)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "last_name_snapshot",
+            "getter_name": "lastNameSnapshot",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(last_name_snapshot)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "first_name_snapshot",
+            "getter_name": "firstNameSnapshot",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(first_name_snapshot)) BETWEEN 1 AND 100)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "status",
+            "getter_name": "status",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (status IN ('unmarked', 'present', 'absent', 'late', 'excused'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "marked_at_utc",
+            "getter_name": "markedAtUtc",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (marked_at_utc IS NULL OR (length(marked_at_utc) = 24 AND marked_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(marked_at_utc) IS NOT NULL))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "FOREIGN KEY (session_id) REFERENCES AttendanceSessions (id) ON DELETE CASCADE",
+          "FOREIGN KEY (student_id) REFERENCES Students (id) ON DELETE RESTRICT",
+          "CHECK ((status = 'unmarked' AND marked_at_utc IS NULL) OR (status IN ('present', 'absent', 'late', 'excused') AND marked_at_utc IS NOT NULL))"
+        ],
+        "unique_keys": [
+          [
+            "session_id",
+            "student_id"
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "uq_classes_active_name_key",
+        "sql": "  CREATE UNIQUE INDEX uq_classes_active_name_key\n  ON Classes (name_key)\n  WHERE archived_at_utc IS NULL\n",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 5,
+      "references": [
+        1
+      ],
+      "type": "index",
+      "data": {
+        "on": 1,
+        "name": "uq_students_class_external_id",
+        "sql": "  CREATE UNIQUE INDEX uq_students_class_external_id\n  ON Students (class_id, external_id)\n  WHERE external_id IS NOT NULL\n",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 6,
+      "references": [
+        1
+      ],
+      "type": "index",
+      "data": {
+        "on": 1,
+        "name": "idx_students_class_name",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "class_id",
+            "order_by": null
+          },
+          {
+            "column": "last_name",
+            "order_by": null
+          },
+          {
+            "column": "first_name",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "references": [
+        2
+      ],
+      "type": "index",
+      "data": {
+        "on": 2,
+        "name": "uq_attendance_sessions_one_open_per_class",
+        "sql": "  CREATE UNIQUE INDEX uq_attendance_sessions_one_open_per_class\n  ON AttendanceSessions (class_id)\n  WHERE status = 'open'\n",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 8,
+      "references": [
+        2
+      ],
+      "type": "index",
+      "data": {
+        "on": 2,
+        "name": "idx_attendance_sessions_class_date",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "class_id",
+            "order_by": null
+          },
+          {
+            "column": "session_date",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "references": [
+        3
+      ],
+      "type": "index",
+      "data": {
+        "on": 3,
+        "name": "idx_attendances_session",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "session_id",
+            "order_by": null
+          }
+        ]
+      }
+    }
+  ],
+  "fixed_sql": [
+    {
+      "name": "Classes",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"Classes\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100), \"name_key\" TEXT NOT NULL CHECK (length(trim(name_key)) > 0), \"description\" TEXT CHECK (description IS NULL OR length(description) <= 500), \"created_at_utc\" TEXT NOT NULL CHECK (length(created_at_utc) = 24 AND created_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(created_at_utc) IS NOT NULL), \"archived_at_utc\" TEXT CHECK (archived_at_utc IS NULL OR (length(archived_at_utc) = 24 AND archived_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(archived_at_utc) IS NOT NULL)));"
+        }
+      ]
+    },
+    {
+      "name": "Students",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"Students\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"class_id\" INTEGER NOT NULL, \"external_id\" TEXT CHECK (external_id IS NULL OR length(trim(external_id)) > 0), \"last_name\" TEXT NOT NULL CHECK (length(trim(last_name)) BETWEEN 1 AND 100), \"first_name\" TEXT NOT NULL CHECK (length(trim(first_name)) BETWEEN 1 AND 100), \"created_at_utc\" TEXT NOT NULL CHECK (length(created_at_utc) = 24 AND created_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(created_at_utc) IS NOT NULL), \"archived_at_utc\" TEXT CHECK (archived_at_utc IS NULL OR (length(archived_at_utc) = 24 AND archived_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(archived_at_utc) IS NOT NULL)), FOREIGN KEY (class_id) REFERENCES Classes (id) ON DELETE RESTRICT);"
+        }
+      ]
+    },
+    {
+      "name": "AttendanceSessions",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"AttendanceSessions\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"class_id\" INTEGER NOT NULL, \"class_name_snapshot\" TEXT NOT NULL CHECK (length(trim(class_name_snapshot)) BETWEEN 1 AND 100), \"session_date\" TEXT NOT NULL CHECK (length(session_date) = 10 AND session_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(session_date) IS NOT NULL), \"started_at_utc\" TEXT NOT NULL CHECK (length(started_at_utc) = 24 AND started_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(started_at_utc) IS NOT NULL), \"closed_at_utc\" TEXT CHECK (closed_at_utc IS NULL OR (length(closed_at_utc) = 24 AND closed_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(closed_at_utc) IS NOT NULL AND closed_at_utc >= started_at_utc)), \"status\" TEXT NOT NULL CHECK (status IN ('open', 'closed') AND ((status = 'open' AND closed_at_utc IS NULL) OR (status = 'closed' AND closed_at_utc IS NOT NULL))), FOREIGN KEY (class_id) REFERENCES Classes (id) ON DELETE RESTRICT);"
+        }
+      ]
+    },
+    {
+      "name": "Attendances",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"Attendances\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"session_id\" INTEGER NOT NULL, \"student_id\" INTEGER NOT NULL, \"student_external_id_snapshot\" TEXT CHECK (student_external_id_snapshot IS NULL OR length(trim(student_external_id_snapshot)) > 0), \"last_name_snapshot\" TEXT NOT NULL CHECK (length(trim(last_name_snapshot)) BETWEEN 1 AND 100), \"first_name_snapshot\" TEXT NOT NULL CHECK (length(trim(first_name_snapshot)) BETWEEN 1 AND 100), \"status\" TEXT NOT NULL CHECK (status IN ('unmarked', 'present', 'absent', 'late', 'excused')), \"marked_at_utc\" TEXT CHECK (marked_at_utc IS NULL OR (length(marked_at_utc) = 24 AND marked_at_utc GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z' AND julianday(marked_at_utc) IS NOT NULL)), UNIQUE (\"session_id\", \"student_id\"), FOREIGN KEY (session_id) REFERENCES AttendanceSessions (id) ON DELETE CASCADE, FOREIGN KEY (student_id) REFERENCES Students (id) ON DELETE RESTRICT, CHECK ((status = 'unmarked' AND marked_at_utc IS NULL) OR (status IN ('present', 'absent', 'late', 'excused') AND marked_at_utc IS NOT NULL)));"
+        }
+      ]
+    },
+    {
+      "name": "uq_classes_active_name_key",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX uq_classes_active_name_key ON Classes (name_key) WHERE archived_at_utc IS NULL"
+        }
+      ]
+    },
+    {
+      "name": "uq_students_class_external_id",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX uq_students_class_external_id ON Students (class_id, external_id) WHERE external_id IS NOT NULL"
+        }
+      ]
+    },
+    {
+      "name": "idx_students_class_name",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_students_class_name ON Students (class_id, last_name, first_name)"
+        }
+      ]
+    },
+    {
+      "name": "uq_attendance_sessions_one_open_per_class",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX uq_attendance_sessions_one_open_per_class ON AttendanceSessions (class_id) WHERE status = 'open'"
+        }
+      ]
+    },
+    {
+      "name": "idx_attendance_sessions_class_date",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_attendance_sessions_class_date ON AttendanceSessions (class_id, session_date)"
+        }
+      ]
+    },
+    {
+      "name": "idx_attendances_session",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_attendances_session ON Attendances (session_id)"
+        }
+      ]
+    }
+  ]
+}
