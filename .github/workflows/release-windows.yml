@@ -1,0 +1,82 @@
+name: Release Windows
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de la Release existante
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Construire et publier l’archive Windows
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Récupérer le tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Installer Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Installer les dépendances
+        run: flutter pub get
+
+      - name: Analyser le code
+        run: flutter analyze
+
+      - name: Exécuter les tests
+        run: flutter test
+
+      - name: Générer la cible Windows si nécessaire
+        run: flutter create --platforms=windows .
+
+      - name: Construire l’application Windows
+        run: flutter build windows --release
+
+      - name: Préparer l’archive Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releaseDirectory = 'build/windows/x64/runner/Release'
+          $staging = Join-Path $env:RUNNER_TEMP 'app-pointage-windows'
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'app-pointage-windows.zip'
+
+          New-Item -ItemType Directory -Path $staging | Out-Null
+          Copy-Item (Join-Path $releaseDirectory '*') $staging -Recurse
+          Copy-Item 'MANUEL_UTILISATION.txt' $staging
+
+          $forbidden = Get-ChildItem $staging -File -Recurse | Where-Object {
+            $_.Extension -in @('.db', '.sqlite', '.sqlite3', '.csv')
+          }
+          if ($forbidden) {
+            throw "Fichiers locaux interdits dans le paquet: $($forbidden.FullName -join ', ')"
+          }
+          if (-not (Test-Path (Join-Path $staging 'app_pointage.exe'))) {
+            throw 'app_pointage.exe est absent du paquet Windows.'
+          }
+          if (-not (Test-Path (Join-Path $staging 'data'))) {
+            throw 'Le dossier data/ est absent du paquet Windows.'
+          }
+
+          Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $archive -Force
+
+      - name: Joindre l’archive à la Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:RELEASE_TAG" app-pointage-windows.zip --clobber

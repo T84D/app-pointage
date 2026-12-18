@@ -2,7 +2,7 @@
 
 Application de bureau Flutter pour gérer les présences d’élèves, conçue pour fonctionner hors ligne sur Windows. Les données restent dans une base SQLite locale; aucune connexion, aucun compte ni service distant ne sont nécessaires.
 
-> **État du projet :** socle Flutter et navigation initiale. La persistance SQLite, les écrans métier et les opérations CSV sont suivis dans les [Issues](https://github.com/T84D/app-pointage/issues).
+> **État du projet :** bêta Windows 0.1.0. Les fonctionnalités prévues pour cette version sont disponibles et les suites d’analyse, de tests et de build Windows sont exécutées dans GitHub Actions.
 
 ## Prérequis et lancement
 
@@ -94,14 +94,16 @@ Le bouton « Exporter CSV » enregistre localement la session affichée, ouverte
 
 Les règles de protection GitHub doivent exiger une PR, au moins une approbation et le build Windows réussi. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Plan de développement
+## Plan de la version bêta
 
 1. Socle Flutter Desktop, navigation et CI Windows.
 2. Schéma SQLite, migrations, dépôts et tests.
 3. Gestion des classes, élèves, recherche et filtres.
 4. Import CSV avec aperçu/validation et export des présences.
 5. Sessions de pointage, horodatage, action « tous présents » et historique.
-6. Tests de parcours, packaging Windows et documentation utilisateur.
+6. Packaging Windows portable et documentation utilisateur.
+
+Le workflow [`Release Windows`](.github/workflows/release-windows.yml) construit et joint automatiquement `app-pointage-windows.zip` lors de la publication d’une Release GitHub.
 
 ## Interface V1
 
